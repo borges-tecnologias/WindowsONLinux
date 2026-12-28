@@ -210,6 +210,10 @@ pub fn conferir(status: ExitStatus) -> Result<()> {
         Some(132 | 134) => {
             bail!("o Windows recusou o usuário ou a senha. Para trocar a senha: janela senha")
         }
+        Some(131) => bail!(
+            "o Windows não aceitou a conexão. Ele pode estar se atualizando: espere alguns \
+             minutos sem desligar a VM e tente de novo"
+        ),
         _ => bail!("o cliente RDP terminou com erro ({status})"),
     }
 }
@@ -276,7 +280,7 @@ mod testes {
         let saiu = |codigo: i32| conferir(ExitStatus::from_raw(codigo << 8));
         assert!(saiu(0).is_ok() && saiu(12).is_ok());
         assert!(saiu(134).unwrap_err().to_string().contains("janela senha"));
-        assert!(saiu(131).is_err());
+        assert!(saiu(131).unwrap_err().to_string().contains("atualizando"));
     }
     #[test]
     fn recusa_entradas_ruins() {
