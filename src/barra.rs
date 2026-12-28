@@ -254,7 +254,17 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
     let (cpu, grafico) = (gtk::Label::new(None), grafico(&medidas, 170, 24));
     let ram = (gtk::Label::builder().width_chars(16).build(), nivel());
     let disco = (gtk::Label::builder().width_chars(32).build(), nivel());
-    corpo.append(&coluna("Processador", &cpu, &grafico));
+    cpu.add_css_class("numeric");
+    let no_centro = gtk::Overlay::builder().child(&grafico).build();
+    no_centro.add_overlay(&cpu);
+    let processador = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let titulo = gtk::Label::builder()
+        .label("Processador")
+        .css_classes(["titulo"])
+        .build();
+    processador.append(&titulo);
+    processador.append(&no_centro);
+    corpo.append(&processador);
     corpo.append(&coluna("Memória", &ram.0, &ram.1));
     corpo.append(&coluna("Disco C:", &disco.0, &disco.1));
 

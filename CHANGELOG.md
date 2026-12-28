@@ -5,6 +5,12 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.13.2 - 2026-12-28
+
+### Mudado
+
+- Na barra flutuante, o percentual do processador fica no centro do gráfico.
+
 ## 0.13.1 - 2026-12-28
 
 ### Mudado
