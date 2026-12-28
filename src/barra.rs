@@ -49,6 +49,8 @@ struct Barra {
     /// Quantas perguntas seguidas pediram para mudar `recolhida`.
     pedidos: Cell<i32>,
     esmaecer: adw::TimedAnimation,
+    /// O último nível pedido ao GNOME.
+    nivel: Cell<Option<dock::Nivel>>,
 }
 
 type B = Rc<Barra>;
@@ -198,19 +200,29 @@ impl Barra {
         self.esmaecer.play();
     }
 
-    /// Sem a extensão, o GNOME não responde e a barra fica sempre na tela.
+    fn nivelar(&self, no_topo: bool) {
+        let nivel = dock::Nivel {
+            no_topo,
+            em_todas_as_areas: self.aparencia.get().em_todas_as_areas,
+        };
+        if self.nivel.replace(Some(nivel)) != Some(nivel) {
+            let _ = dock::flutuar(TITULO, None, nivel);
+        }
+    }
+
     async fn vigiar(&self) {
         let modo = self.aparencia.get().modo;
+        let estado = match modo {
+            Modo::Topo => None,
+            _ => estado_no_gnome().await,
+        };
+        // Sem a extensão, o GNOME não responde: a barra deixa as janelas passarem por cima dela.
+        self.nivelar(modo == Modo::Topo || estado.is_some());
         let app = self.janela.application();
         // Com os Ajustes ou uma pergunta na tela, a barra precisa ser vista.
         let outra =
             app.is_some_and(|app| app.windows().iter().filter(|j| j.is_visible()).count() > 1);
-        let exibir = modo == Modo::Topo || outra || {
-            match estado_no_gnome().await {
-                Some((coberta, mouse)) => modo.exibe(coberta, mouse),
-                None => true,
-            }
-        };
+        let exibir = outra || estado.is_none_or(|(coberta, mouse)| modo.exibe(coberta, mouse));
         let pedidos = self.pedidos.get() + 1;
         if exibir != self.recolhida.get() {
             self.pedidos.set(pedidos.min(0));
@@ -218,6 +230,14 @@ impl Barra {
             self.pedidos.set(pedidos);
         } else {
             self.recolher(!exibir);
+        }
+    }
+
+    /// Passa pelo topo para sair de trás das outras janelas; depois vale o que está nos Ajustes.
+    fn nivel_ao_abrir(&self) -> dock::Nivel {
+        dock::Nivel {
+            no_topo: true,
+            em_todas_as_areas: self.aparencia.get().em_todas_as_areas,
         }
     }
 
@@ -232,13 +252,17 @@ impl Barra {
             glib::timeout_add_local(Duration::from_millis(50), move || {
                 tentativas.set(tentativas.get() + 1);
                 let lugar = b.lugar.get().or_else(|| b.lugar_inicial());
-                let pronto = dock::flutuar(TITULO, lugar).unwrap_or(false);
+                let pronto = dock::flutuar(TITULO, lugar, b.nivel_ao_abrir()).unwrap_or(false);
                 if !pronto && tentativas.get() < 40 {
                     return glib::ControlFlow::Continue;
                 }
+                b.nivel.set(None);
                 b.janela.set_opacity(1.0);
                 glib::ControlFlow::Break
             });
+        } else {
+            let _ = dock::flutuar(TITULO, None, self.nivel_ao_abrir());
+            self.nivel.set(None);
         }
         self.janela.present();
         self.medir();
@@ -427,7 +451,10 @@ fn explicar_modo(linha: &adw::ComboRow, modo: Modo) {
         if estado_no_gnome().await.is_none()
             && let Some(linha) = linha.upgrade()
         {
-            linha.set_subtitle("Para começar a valer, saia da sua conta do Ubuntu e entre de novo");
+            linha.set_subtitle(match modo {
+                Modo::Janela => "As janelas já ficam por cima dela. Para ela voltar com o mouse, saia da sua conta do Ubuntu e entre de novo",
+                _ => "Para começar a valer, saia da sua conta do Ubuntu e entre de novo",
+            });
         }
     });
 }
@@ -452,6 +479,10 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .title("Abrir junto com o aplicativo")
         .active(atual.com_o_app)
         .build();
+    let areas = adw::SwitchRow::builder()
+        .title("Em todas as áreas de trabalho")
+        .active(atual.em_todas_as_areas)
+        .build();
     let nomes: Vec<&str> = Modo::TODOS.iter().map(|(_, nome)| *nome).collect();
     let qual = |modo| Modo::TODOS.iter().position(|(m, _)| *m == modo);
     let modo = adw::ComboRow::builder()
@@ -464,6 +495,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
     grupo.add(&exibir);
     grupo.add(&com_o_app);
     grupo.add(&modo);
+    grupo.add(&areas);
     grupo.add(&linha_tamanho);
     grupo.add(&linha_transparencia);
     grupo.add(&redimensionar);
@@ -490,7 +522,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .title(AJUSTES)
         .icon_name(ID)
         .default_width(620)
-        .default_height(550)
+        .default_height(610)
         .content(&conteudo)
         .build();
 
@@ -529,6 +561,14 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             b.vestir(nova);
         }
     });
+    areas.connect_active_notify({
+        let b = b.clone();
+        move |linha| {
+            let mut nova = b.aparencia.get();
+            nova.em_todas_as_areas = linha.is_active();
+            b.vestir(nova);
+        }
+    });
     com_o_app.connect_active_notify({
         let b = b.clone();
         move |linha| {
@@ -558,6 +598,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             redimensionar.set_active(padrao.redimensionar);
             modo.set_selected(0);
             com_o_app.set_active(padrao.com_o_app);
+            areas.set_active(padrao.em_todas_as_areas);
             // Por último, porque a largura não tem controle nesta janela.
             b.vestir(padrao);
             b.guardar();
@@ -565,7 +606,8 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             // Espera a janela assumir a largura nova, que entra na conta do centro.
             let b = b.clone();
             glib::timeout_add_local_once(Duration::from_millis(200), move || {
-                let _ = dock::flutuar(TITULO, b.lugar_inicial());
+                let _ = dock::flutuar(TITULO, b.lugar_inicial(), b.nivel_ao_abrir());
+                b.nivel.set(None);
             });
         }
     });
@@ -683,9 +725,23 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         recolhida: Cell::default(),
         pedidos: Cell::default(),
         esmaecer,
+        nivel: Cell::default(),
     });
     b.vestir(Aparencia::carregar(caminhos));
     b.permitir_puxar();
+    // No lugar do menu do GNOME, que mudaria o nível da barra sem os Ajustes saberem.
+    let direito = gtk::GestureClick::builder()
+        .button(gdk::BUTTON_SECONDARY)
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    direito.connect_pressed({
+        let b = b.clone();
+        move |gesto, _, _, _| {
+            gesto.set_state(gtk::EventSequenceState::Claimed);
+            b.abrir_ajustes();
+        }
+    });
+    b.janela.add_controller(direito);
     b.mostrar();
 
     let ao = |botao: &gtk::Button, f: fn(&B)| {

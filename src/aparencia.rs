@@ -49,6 +49,7 @@ pub struct Aparencia {
     pub modo: Modo,
     /// Abrir a barra quando a janela principal abre.
     pub com_o_app: bool,
+    pub em_todas_as_areas: bool,
 }
 
 impl Default for Aparencia {
@@ -60,6 +61,7 @@ impl Default for Aparencia {
             redimensionar: true,
             modo: Modo::Topo,
             com_o_app: true,
+            em_todas_as_areas: true,
         }
     }
 }

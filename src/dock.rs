@@ -107,8 +107,14 @@ impl Dock {
     }
 }
 
-/// Põe a janela por cima de todas, em todas as áreas de trabalho e fora do Dock. `false` se ela ainda não apareceu.
-pub fn flutuar(titulo: &str, lugar: Option<(i32, i32)>) -> Result<bool> {
+#[derive(Clone, Copy, PartialEq)]
+pub struct Nivel {
+    pub no_topo: bool,
+    pub em_todas_as_areas: bool,
+}
+
+/// Põe a janela no nível pedido e fora do Dock. `false` se ela ainda não apareceu.
+pub fn flutuar(titulo: &str, lugar: Option<(i32, i32)>, nivel: Nivel) -> Result<bool> {
     let dock = Dock::conectar()?;
     let Some(janela) = dock.achar(titulo)? else {
         return Ok(false);
@@ -118,11 +124,15 @@ pub fn flutuar(titulo: &str, lugar: Option<(i32, i32)>) -> Result<bool> {
         Ok::<_, anyhow::Error>(pedido.reply()?.atom)
     };
     let estado = atomo("_NET_WM_STATE")?;
-    for (um, outro) in [("ABOVE", "STICKY"), ("SKIP_TASKBAR", "SKIP_PAGER")] {
-        let um = atomo(&format!("_NET_WM_STATE_{um}"))?;
-        let outro = atomo(&format!("_NET_WM_STATE_{outro}"))?;
-        // 1: acrescentar; o último 1 diz que o pedido vem de um programa comum.
-        let pedido = ClientMessageEvent::new(32, janela, estado, [1, um, outro, 1, 0]);
+    for (nome, quer) in [
+        ("ABOVE", nivel.no_topo),
+        ("STICKY", nivel.em_todas_as_areas),
+        ("SKIP_TASKBAR", true),
+        ("SKIP_PAGER", true),
+    ] {
+        let nome = atomo(&format!("_NET_WM_STATE_{nome}"))?;
+        // 1 acrescenta e 0 tira; o último 1 diz que o pedido vem de um programa comum.
+        let pedido = ClientMessageEvent::new(32, janela, estado, [quer.into(), nome, 0, 1, 0]);
         let mascara = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
         dock.x.send_event(false, dock.raiz, mascara, pedido)?;
     }

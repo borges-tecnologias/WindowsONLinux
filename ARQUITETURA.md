@@ -79,7 +79,7 @@ não parecer que a pessoa fechou a janela. Ao fechar o Live, o app reconecta os 
 
 **Ocultar a barra sozinha.** No Wayland, um programa não vê as janelas dos outros nem o mouse fora das suas. Quem
 responde é a extensão `dados/barra@janela`, pelo D-Bus do GNOME, com dois sim ou não: há janela em cima e o mouse está
-ali. Sem resposta, a barra fica na tela. Recolhida, ela continua aberta, transparente e sem receber cliques.
+ali. Sem resposta, a barra só deixa de ficar no topo, e as janelas passam por cima dela. Recolhida, ela continua aberta, transparente e sem receber cliques.
 
 **Barra flutuante e cartões.** Os dois usam `medidas.rs`. A barra roda em outro processo, pelo X11: no Wayland, o GNOME não deixa um programa ficar por cima nem
 escolher onde aparece. O ícone da barra superior é um StatusNotifierItem feito à mão em `bandeja.rs`, porque o GTK4 não

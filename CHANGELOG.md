@@ -5,6 +5,21 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.15.2 - 2026-12-28
+
+### Adicionado
+
+- **Em todas as áreas de trabalho**, nos Ajustes da barra flutuante.
+
+### Mudado
+
+- O botão direito na barra abre os Ajustes dela, no lugar do menu do GNOME, que tinha um "Sempre no topo" à parte.
+
+### Corrigido
+
+- **Ocultar sob janelas** já vale antes de entrar de novo no Ubuntu: as outras janelas passam por cima da barra. A volta
+  com o mouse continua dependendo da extensão.
+
 ## 0.15.1 - 2026-12-28
 
 ### Mudado
