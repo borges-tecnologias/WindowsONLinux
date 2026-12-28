@@ -1,8 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="#0f5c56"/>
-  <path d="M36 100V60a28 28 0 0 1 56 0v40z" fill="#ffc66b"/>
-  <path d="M64 100V32a28 28 0 0 1 28 28v40z" fill="#ff9d5c"/>
-  <path d="M36 100V60a28 28 0 0 1 28-28L52 44v56z" fill="#e9fbf6"/>
-  <circle cx="47" cy="77" r="3" fill="#0f5c56"/>
-  <rect x="26" y="98" width="76" height="8" rx="4" fill="#e9fbf6"/>
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aa3ff"/>
+      <stop offset="1" stop-color="#1b4fd8"/>
+    </linearGradient>
+    <linearGradient id="frente" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3ebfb"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="27" fill="url(#fundo)"/>
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="26.25" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+  <rect x="25" y="29" width="62" height="50" rx="9" fill="#ffffff" fill-opacity="0.38"/>
+  <rect x="37" y="46" width="68" height="56" rx="10" fill="#0b2a80" fill-opacity="0.28"/>
+  <rect x="37" y="43" width="68" height="56" rx="10" fill="url(#frente)"/>
+  <path d="M37 58v-5a10 10 0 0 1 10-10h48a10 10 0 0 1 10 10v5z" fill="#123a9e"/>
+  <circle cx="96" cy="50.5" r="3" fill="#ffffff"/>
+  <circle cx="86" cy="50.5" r="3" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="46" y="67" width="22" height="23" rx="5" fill="#2f7bf6"/>
+  <rect x="74" y="68" width="22" height="7" rx="3.5" fill="#9db9ee"/>
+  <rect x="74" y="81" width="14" height="7" rx="3.5" fill="#9db9ee"/>
 </svg>
