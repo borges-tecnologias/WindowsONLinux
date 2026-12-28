@@ -1,6 +1,7 @@
-use crate::config::{Caminhos, Config};
+use crate::config::{Caminhos, Config, home};
 use crate::preparo::pasta_privada;
 use crate::rdp::{self, Cliente};
+use crate::{painel, vm};
 use adw::gio::{self, prelude::AppInfoExt};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -256,28 +257,50 @@ fn associar(c: &Config, p: &Caminhos) -> Result<()> {
     Ok(())
 }
 
+/// Põe o app no menu quando ele não veio pelo pacote, que já traz esses arquivos.
+fn registrar_app(home: &Path, menu: &Path, exe: &Path) -> Result<()> {
+    let desktop = menu.join(format!("{}.desktop", painel::ID));
+    let icone = painel::icone_local(home);
+    let mut sobrando = vec![menu.join("br.janela.Ajustes.desktop")];
+    if exe.starts_with("/usr") {
+        sobrando.extend([desktop, icone]);
+    } else {
+        fs::create_dir_all(icone.parent().context("caminho inválido")?)?;
+        fs::write(&icone, include_str!("../dados/br.janela.Janela.svg"))?;
+        let modelo = include_str!("../dados/br.janela.Janela.desktop");
+        fs::write(
+            &desktop,
+            modelo.replace("/usr/bin/janela", &escapar_exec(exe)),
+        )?;
+    }
+    for arquivo in sobrando {
+        if arquivo.exists() {
+            fs::remove_file(arquivo)?;
+        }
+    }
+    Ok(())
+}
+
 /// Reaplica os Ajustes aos atalhos, sem precisar do Windows.
 pub fn aplicar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
     let menu = home.join(".local/share/applications");
     let exe = std::env::current_exe()?;
     let nomes = sincronizar(c, p, &menu, &exe)?;
-    let ajustes = format!(
-        "[Desktop Entry]\nType=Application\nName=Ajustes do janela\n\
-         Comment=Configura o Windows e seus programas\nExec={} ajustes\n\
-         Icon=preferences-system\nTerminal=false\nCategories=Settings;\n",
-        escapar_exec(&exe)
-    );
-    fs::write(
-        menu.join(format!("{}.desktop", crate::ajustes::ID)),
-        ajustes,
-    )?;
+    registrar_app(home, &menu, &exe)?;
     associar(c, p)?;
     // Só acelera o "Abrir com"; sem ele os atalhos continuam funcionando.
     let _ = Command::new("update-desktop-database").arg(&menu).status();
     Ok(nomes)
 }
 
-pub fn atualizar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
+/// Liga o Windows, se preciso, e atualiza os atalhos.
+pub fn procurar(c: &Config, p: &Caminhos) -> Result<Vec<String>> {
+    let _uso = vm::Uso::iniciar(p)?;
+    vm::garantir(c, p)?;
+    atualizar(c, p, &home()?)
+}
+
+fn atualizar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
     let troca = p.dados.join("troca");
     let lista = listar(c, &troca)?;
     guardar(p, lista, &troca)?;
@@ -353,5 +376,26 @@ mod testes {
         let texto = desktop(&word, Path::new("/bin/janela"), None);
         assert!(texto.contains(" abrir word %f\n") && texto.contains("wordprocessingml.document;"));
         assert!(!desktop(&atalho("Paint"), Path::new("/b"), None).contains("MimeType"));
+    }
+
+    #[test]
+    fn app_vai_para_o_menu_so_fora_do_pacote() {
+        let d = tempfile::tempdir().unwrap();
+        let menu = d.path().join("menu");
+        fs::create_dir_all(&menu).unwrap();
+        let antigo = menu.join("br.janela.Ajustes.desktop");
+        fs::write(&antigo, "x").unwrap();
+        let app = menu.join("br.janela.Janela.desktop");
+
+        registrar_app(d.path(), &menu, Path::new("/home/u/bin/janela")).unwrap();
+        assert!(!antigo.exists() && painel::icone_local(d.path()).exists());
+        assert!(
+            fs::read_to_string(&app)
+                .unwrap()
+                .contains("Exec=\"/home/u/bin/janela\"\n")
+        );
+
+        registrar_app(d.path(), &menu, Path::new("/usr/bin/janela")).unwrap();
+        assert!(!app.exists() && !painel::icone_local(d.path()).exists());
     }
 }

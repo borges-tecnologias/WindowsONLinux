@@ -13,17 +13,9 @@ rm -rf "$raiz"
 install -Dm755 target/deb/release/janela "$raiz/usr/bin/janela"
 strip "$raiz/usr/bin/janela"
 install -Dm644 README.md "$raiz/usr/share/doc/janela/README.md"
-install -d "$raiz/usr/share/applications" "$raiz/DEBIAN" "$raiz/debian"
-cat > "$raiz/usr/share/applications/br.janela.Ajustes.desktop" <<FIM
-[Desktop Entry]
-Type=Application
-Name=Ajustes do janela
-Comment=Configura o Windows e seus programas
-Exec=/usr/bin/janela ajustes
-Icon=preferences-system
-Terminal=false
-Categories=Settings;
-FIM
+install -Dm644 dados/br.janela.Janela.desktop -t "$raiz/usr/share/applications"
+install -Dm644 dados/br.janela.Janela.svg -t "$raiz/usr/share/icons/hicolor/scalable/apps"
+install -d "$raiz/DEBIAN" "$raiz/debian"
 
 # dpkg-shlibdeps descobre as bibliotecas e exige um debian/control.
 printf 'Source: janela\n\nPackage: janela\nArchitecture: any\n' > "$raiz/debian/control"
@@ -47,5 +39,4 @@ Description: Programas do Windows como janelas do Ubuntu
  nem o Office, que precisam de licença própria.
 FIM
 saida="target/janela_${versao}_${arquitetura}.deb"
-chmod 644 "$raiz/usr/share/applications/"*.desktop
 dpkg-deb --build --root-owner-group "$raiz" "$saida"

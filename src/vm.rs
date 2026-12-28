@@ -61,6 +61,15 @@ pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()
     resultado
 }
 
+/// Liga a VM, se preciso, e espera o Windows aceitar conexões.
+pub fn garantir(c: &Config, p: &Caminhos) -> Result<()> {
+    if estado(p) == Estado::Desligada {
+        iniciar(c, p, &Midia::default(), false)?;
+    }
+    esperar_rdp(c.rdp_porta, Duration::from_secs(180))
+        .context("a VM está ligada; para ver a tela, desligue e use: janela iniciar --tela")
+}
+
 /// Marca a VM como em uso; vários programas podem usá-la ao mesmo tempo.
 pub struct Uso(File);
 

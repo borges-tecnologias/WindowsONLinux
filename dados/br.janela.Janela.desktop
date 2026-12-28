@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Janela
+Comment=Programas do Windows no Ubuntu
+Exec=/usr/bin/janela
+Icon=br.janela.Janela
+Terminal=false
+Categories=Utility;
+Actions=ajustes;
+
+[Desktop Action ajustes]
+Name=Ajustes
+Exec=/usr/bin/janela ajustes

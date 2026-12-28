@@ -3,14 +3,25 @@ use crate::disco::{self, Acao};
 use crate::{atalhos, rdp, vm};
 use adw::prelude::*;
 use adw::{gio, glib, gtk};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-pub const ID: &str = "br.janela.Ajustes";
+pub const TITULO: &str = "Ajustes do janela";
+
+/// Executa `trabalho` fora da interface e entrega o resultado a `depois`, já de volta nela.
+pub fn segundo_plano<R: Send + 'static>(
+    trabalho: impl FnOnce() -> Result<R> + Send + 'static,
+    depois: impl FnOnce(Result<R>) + 'static,
+) {
+    glib::spawn_future_local(async move {
+        let resultado = gio::spawn_blocking(trabalho).await;
+        depois(resultado.unwrap_or_else(|_| Err(anyhow!("a operação parou por um erro interno"))));
+    });
+}
 
 struct Tela {
     config: RefCell<Config>,
@@ -69,16 +80,17 @@ impl Tela {
         self.avisos.set_sensitive(false);
         let (config, caminhos) = (self.config.borrow().clone(), self.caminhos.clone());
         let tela = self.clone();
-        glib::spawn_future_local(async move {
-            let resultado = gio::spawn_blocking(move || trabalho(config, caminhos)).await;
-            tela.ocupada.set(false);
-            tela.avisos.set_sensitive(true);
-            match resultado {
-                Ok(Ok(valor)) => depois(&tela, valor),
-                Ok(Err(erro)) => tela.avisar(&format!("{erro:#}")),
-                Err(_) => tela.avisar("a operação foi interrompida por um erro interno"),
-            }
-        });
+        segundo_plano(
+            move || trabalho(config, caminhos),
+            move |resultado| {
+                tela.ocupada.set(false);
+                tela.avisos.set_sensitive(true);
+                match resultado {
+                    Ok(valor) => depois(&tela, valor),
+                    Err(erro) => tela.avisar(&format!("{erro:#}")),
+                }
+            },
+        );
     }
 
     fn confirmar(
@@ -605,14 +617,7 @@ fn pagina_aplicativos(t: &T) -> adw::PreferencesPage {
             let (g, linhas) = (g.clone(), linhas.clone());
             t.tarefa(
                 "Lendo os programas do Windows...",
-                |c, p| {
-                    let _uso = vm::Uso::iniciar(&p)?;
-                    if vm::estado(&p) == vm::Estado::Desligada {
-                        vm::iniciar(&c, &p, &Default::default(), false)?;
-                    }
-                    vm::esperar_rdp(c.rdp_porta, Duration::from_secs(180))?;
-                    atalhos::atualizar(&c, &p, &home()?)
-                },
+                |c, p| atalhos::procurar(&c, &p),
                 move |t, nomes| {
                     listar_atalhos(t, &g, &linhas);
                     t.avisar(&format!("{} atalhos no menu", nomes.len()));
@@ -742,7 +747,7 @@ fn montar(app: &adw::Application, config: Config, caminhos: Caminhos, host: Host
     avisos.set_child(Some(&conteudo));
     let janela = adw::ApplicationWindow::builder()
         .application(app)
-        .title("Ajustes do janela")
+        .title(TITULO)
         .default_width(860)
         .default_height(700)
         .content(&avisos)
@@ -801,18 +806,11 @@ fn montar(app: &adw::Application, config: Config, caminhos: Caminhos, host: Host
     t
 }
 
-pub fn abrir(config: Config, caminhos: Caminhos) -> Result<()> {
-    let host = Host::detectar()?;
-    if !atalhos::salvos(&caminhos).is_empty() {
-        atalhos::aplicar(&config, &caminhos, &home()?)?;
-    }
-    let app = adw::Application::builder().application_id(ID).build();
-    app.connect_activate(move |app| match app.active_window() {
-        Some(janela) => janela.present(),
-        None => montar(app, config.clone(), caminhos.clone(), host)
-            .janela
-            .present(),
-    });
-    app.run_with_args::<&str>(&[]);
-    Ok(())
+pub fn janela(
+    app: &adw::Application,
+    config: Config,
+    caminhos: Caminhos,
+    host: Host,
+) -> adw::ApplicationWindow {
+    montar(app, config, caminhos, host).janela.clone()
 }
