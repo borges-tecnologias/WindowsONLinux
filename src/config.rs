@@ -99,7 +99,10 @@ impl Config {
     }
 
     pub fn salvar(&self, caminhos: &Caminhos) -> Result<()> {
-        let pasta = caminhos.config.parent().context("caminho de config inválido")?;
+        let pasta = caminhos
+            .config
+            .parent()
+            .context("caminho de config inválido")?;
         fs::create_dir_all(pasta)?;
         let temporario = caminhos.config.with_extension("toml.tmp");
         fs::write(&temporario, toml::to_string_pretty(self)?)?;
@@ -119,7 +122,10 @@ impl Config {
             "ram_mb deve ficar entre 4096 e {ram_max}"
         );
         ensure!(self.disco_gb >= 64, "disco_gb deve ser no mínimo 64");
-        ensure!(self.disco.is_absolute(), "disco deve ser um caminho absoluto");
+        ensure!(
+            self.disco.is_absolute(),
+            "disco deve ser um caminho absoluto"
+        );
         ensure!(self.rdp_porta >= 1024, "rdp_porta deve ser no mínimo 1024");
         Ok(())
     }
@@ -144,7 +150,10 @@ pub mod testes {
     #[test]
     fn padrao_bate_com_o_desenho() {
         let c = cfg();
-        assert_eq!((c.cpus, c.ram_mb, c.disco_gb, c.rdp_porta), (6, 8192, 80, 33890));
+        assert_eq!(
+            (c.cpus, c.ram_mb, c.disco_gb, c.rdp_porta),
+            (6, 8192, 80, 33890)
+        );
         assert!(c.tpm && c.secure_boot);
     }
 
@@ -152,19 +161,39 @@ pub mod testes {
     fn salva_e_carrega_igual() {
         let d = tempfile::tempdir().unwrap();
         let p = caminhos(d.path());
-        let original = Config { usuario: "José".into(), rede: Rede::Isolada, ..cfg() };
+        let original = Config {
+            usuario: "José".into(),
+            rede: Rede::Isolada,
+            ..cfg()
+        };
         original.salvar(&p).unwrap();
         assert_eq!(Config::carregar(&p).unwrap(), original);
     }
 
     #[test]
     fn recusa_valores_ruins() {
-        let h = Host { cpus: 12, ram_mb: 46080 };
+        let h = Host {
+            cpus: 12,
+            ram_mb: 46080,
+        };
         cfg().validar(&h).unwrap();
-        for (cpus, ram_mb, disco_gb) in
-            [(0, 8192, 80), (13, 8192, 80), (6, 2048, 80), (6, 46080, 80), (6, 8192, 63)]
-        {
-            assert!(Config { cpus, ram_mb, disco_gb, ..cfg() }.validar(&h).is_err());
+        for (cpus, ram_mb, disco_gb) in [
+            (0, 8192, 80),
+            (13, 8192, 80),
+            (6, 2048, 80),
+            (6, 46080, 80),
+            (6, 8192, 63),
+        ] {
+            assert!(
+                Config {
+                    cpus,
+                    ram_mb,
+                    disco_gb,
+                    ..cfg()
+                }
+                .validar(&h)
+                .is_err()
+            );
         }
     }
 }

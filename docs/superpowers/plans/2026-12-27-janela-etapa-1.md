@@ -1,6 +1,6 @@
 # janela, etapa 1: base e teste do Word. Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Instalar o Windows Pro por ISO e abrir o Word como janela no GNOME, comparando IronRDP e FreeRDP.
 
@@ -51,8 +51,8 @@
 - `struct Caminhos { config: PathBuf, dados: PathBuf, runtime: PathBuf }`, `Caminhos::do_ambiente() -> Result<Caminhos>`
 - `Config::padrao(&Caminhos, home: &Path) -> Config`, `Config::carregar(&Caminhos) -> Result<Config>`, `Config::salvar(&self, &Caminhos) -> Result<()>`, `Config::validar(&self, &Host) -> Result<()>`
 
-- [ ] **Step 1:** `git init -b main`, `cargo init --name janela`, adicionar as dependências; ignorar `target/`.
-- [ ] **Step 2: Testes que falham**
+- [x] **Step 1:** `git init -b main`, `cargo init --name janela`, adicionar as dependências; ignorar `target/`.
+- [x] **Step 2: Testes que falham**
 
 ```rust
 #[test] fn padrao_bate_com_o_desenho() {
@@ -69,9 +69,9 @@
 }
 ```
 
-- [ ] **Step 3:** Implementar. Limites: CPUs de 2 ao total do host; RAM de 4096 até o total menos 4096; disco mínimo 64 GB; porta mínima 1024. Sem arquivo, `carregar` devolve o padrão. `salvar` grava em temporário no mesmo diretório e renomeia.
-- [ ] **Step 4:** `cargo test config` passa.
-- [ ] **Step 5:** Commit `feat: configuração validada`.
+- [x] **Step 3:** Implementar. Limites: CPUs de 2 ao total do host; RAM de 4096 até o total menos 4096; disco mínimo 64 GB; porta mínima 1024. Sem arquivo, `carregar` devolve o padrão. `salvar` grava em temporário no mesmo diretório e renomeia.
+- [x] **Step 4:** `cargo test config` passa.
+- [x] **Step 5:** Commit `feat: configuração validada`.
 
 ### Task 2: Argumentos do QEMU
 
@@ -82,7 +82,7 @@
 - `args_qemu(&Config, &Caminhos, &Midia, tela: bool) -> Vec<OsString>`
 - `args_swtpm(&Caminhos) -> Vec<OsString>`
 
-- [ ] **Step 1: Testes que falham** (`linha` junta os argumentos com espaço)
+- [x] **Step 1: Testes que falham** (`linha` junta os argumentos com espaço)
 
 ```rust
 #[test] fn rdp_fica_so_no_localhost() {
@@ -103,9 +103,9 @@
 }
 ```
 
-- [ ] **Step 2:** Implementar com: `-machine q35,accel=kvm,smm=on`; `-cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time`; disco `nvme`; rede `user` + `e1000e`; `-device qemu-xhci -device usb-tablet`; `-rtc base=localtime`; QMP e pidfile em `runtime`; TPM `tpm-crb` por socket do swtpm; ISOs como CD-ROM somente leitura, com a do Windows em primeiro no boot; `-display gtk` com tela. `args_extras` vai por último.
-- [ ] **Step 3:** Secure Boot usa `/usr/share/OVMF/OVMF_CODE_4M.ms.fd` e `-global driver=cfi.pflash01,property=secure,value=on`; sem ele, `OVMF_CODE_4M.fd`. Variáveis em `dados/uefi-vars.fd`.
-- [ ] **Step 4:** `cargo test qemu` passa. Commit `feat: argumentos do QEMU`.
+- [x] **Step 2:** Implementar com: `-machine q35,accel=kvm,smm=on`; `-cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time`; disco `nvme`; rede `user` + `e1000e`; `-device qemu-xhci -device usb-tablet`; `-rtc base=localtime`; QMP e pidfile em `runtime`; TPM `tpm-crb` por socket do swtpm; ISOs como CD-ROM somente leitura, com a do Windows em primeiro no boot; `-display gtk` com tela. `args_extras` vai por último.
+- [x] **Step 3:** Secure Boot usa `/usr/share/OVMF/OVMF_CODE_4M.ms.fd` e `-global driver=cfi.pflash01,property=secure,value=on`; sem ele, `OVMF_CODE_4M.fd`. Variáveis em `dados/uefi-vars.fd`.
+- [x] **Step 4:** `cargo test qemu` passa. Commit `feat: argumentos do QEMU`.
 
 ### Task 3: Disco e ISO de preparação
 
@@ -116,7 +116,7 @@
 - `criar_vm(&Config, &Caminhos) -> Result<()>` (disco `qcow2` + cópia de `OVMF_VARS_4M.ms.fd` ou `OVMF_VARS_4M.fd`)
 - `criar_iso_preparo(&Caminhos) -> Result<PathBuf>`
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
 
 ```rust
 #[test] fn recusa_pouco_espaco() {
@@ -130,10 +130,10 @@
 }
 ```
 
-- [ ] **Step 2:** Implementar. Conferir disco existente primeiro e espaço depois. Se uma etapa falhar, remover só o que esta chamada criou.
-- [ ] **Step 3:** `preparar.ps1`, embutido com `include_str!`: exige administrador; se `EditionID` começar com `Core`, para com "O Windows Home não aceita conexões RDP. Use o Pro."; define `fDenyTSConnections=0` em `HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server`; `fDisabledAllowList=1` em `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList`; `fAllowUnlistedRemotePrograms=1` em `HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services`; mantém NLA; libera o grupo de firewall `@FirewallAPI.dll,-28752`; pede reinício.
-- [ ] **Step 4:** Gerar a ISO com `xorriso -as mkisofs -V JANELA -J -r`. Um `preparar.cmd` ao lado chama o script com `-ExecutionPolicy Bypass`.
-- [ ] **Step 5:** `cargo test preparo` passa. Commit `feat: disco e preparação do Windows`.
+- [x] **Step 2:** Implementar. Conferir disco existente primeiro e espaço depois. Se uma etapa falhar, remover só o que esta chamada criou.
+- [x] **Step 3:** `preparar.ps1`, embutido com `include_str!`: exige administrador; se `EditionID` começar com `Core`, para com "O Windows Home não aceita conexões RDP. Use o Pro."; define `fDenyTSConnections=0` em `HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server`; `fDisabledAllowList=1` em `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Terminal Server\TSAppAllowList`; `fAllowUnlistedRemotePrograms=1` em `HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services`; mantém NLA; libera o grupo de firewall `@FirewallAPI.dll,-28752`; pede reinício.
+- [x] **Step 4:** Gerar a ISO com `xorriso -as mkisofs -V JANELA -J -r`. Um `preparar.cmd` ao lado chama o script com `-ExecutionPolicy Bypass`.
+- [x] **Step 5:** `cargo test preparo` passa. Commit `feat: disco e preparação do Windows`.
 
 ### Task 4: Ligar, desligar e linha de comando
 
@@ -147,7 +147,7 @@
 
 O redirecionamento do QEMU aceita TCP antes de o Windows subir. `esperar_rdp` envia um pedido X.224 e só aceita resposta iniciada por `0x03`.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
 
 ```rust
 #[test] fn socket_velho_conta_como_desligada() {
@@ -165,9 +165,14 @@ O redirecionamento do QEMU aceita TCP antes de o Windows subir. `esperar_rdp` en
 }
 ```
 
-- [ ] **Step 2:** Implementar. `iniciar` valida a config, recusa VM ligada ou porta ocupada, liga o swtpm e depois o QEMU.
-- [ ] **Step 3:** Comandos: `instalar <ISO>`, `iniciar [--tela]`, `desligar`, `estado`. `instalar` verifica a ISO, cria a VM e abre a tela com as duas ISOs. `iniciar --tela` anexa a ISO de preparação.
-- [ ] **Step 4:** `cargo test` e `cargo clippy -- -D warnings` passam. Commit `feat: ciclo de vida da VM`.
+- [x] **Step 2:** Implementar. `iniciar` valida a config, recusa VM ligada ou porta ocupada, liga o swtpm e depois o QEMU.
+- [x] **Step 3:** Comandos: `instalar <ISO>`, `iniciar [--tela]`, `desligar`, `estado`. `instalar` verifica a ISO, cria a VM e abre a tela com as duas ISOs. `iniciar --tela` anexa a ISO de preparação.
+- [x] **Step 4:** `cargo test` e `cargo clippy -- -D warnings` passam. Commit `feat: ciclo de vida da VM`.
+
+### Desvios das tarefas 1 a 4
+
+- `janela iniciar --tela --iso <ISO>` foi acrescentado: sem ele, uma instalação interrompida não teria como continuar.
+- O `swtpm` roda como processo filho, e não com `--daemon`, para ser encerrado se o QEMU falhar.
 
 ### Task 5: Abrir um programa como janela
 
