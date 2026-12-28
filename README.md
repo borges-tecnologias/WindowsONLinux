@@ -7,6 +7,8 @@ Programas do Windows como janelas do Ubuntu, com o Windows numa VM QEMU/KVM.
     sudo apt install libgtk-4-dev libadwaita-1-dev
     cargo install --path . --locked
 
+Para gerar o pacote `.deb` em `target/`: `./empacotar.sh`
+
 ## Usar
 
     sudo apt install qemu-system-x86 qemu-utils swtpm ovmf freerdp3-x11 libsecret-tools
