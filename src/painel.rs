@@ -1,5 +1,5 @@
 //! Janela principal: programas, estado do Windows e a engrenagem que leva aos Ajustes.
-use crate::ajustes::{self, segundo_plano};
+use crate::ajustes::{self, dialogo, segundo_plano};
 use crate::config::{Caminhos, Config, Host, Tema, home};
 use crate::{atalhos, rdp, tema, vm};
 use adw::prelude::*;
@@ -201,7 +201,7 @@ impl Painel {
         campos.append(&alvo);
         campos.append(&argumentos);
 
-        let dialogo = adw::AlertDialog::new(
+        let dialogo = dialogo(
             Some("Executar"),
             Some(
                 "Digite um programa do Windows, como C:\\Pasta\\programa.exe, ou escolha um arquivo do Ubuntu que esteja numa pasta compartilhada.",
@@ -258,7 +258,7 @@ impl Painel {
                 |_, ()| {},
             );
         }
-        let dialogo = adw::AlertDialog::new(
+        let dialogo = dialogo(
             Some("Desligar o Windows?"),
             Some("Salve antes os documentos abertos."),
         );
@@ -309,7 +309,7 @@ impl Painel {
     }
 
     fn reparar(self: &Rc<Self>) {
-        let dialogo = adw::AlertDialog::new(
+        let dialogo = dialogo(
             Some("Reparar o Windows?"),
             Some(
                 "O reparo reinstala o Windows e mantém seus programas e documentos. Use uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, crie um snapshot em Ajustes, na página Disco.",
@@ -359,7 +359,7 @@ impl Painel {
                         texto,
                         move |c, caminhos| trabalho(&c, &caminhos, &iso),
                         move |p, ()| {
-                            let dialogo = adw::AlertDialog::new(Some(titulo), Some(ajuda));
+                            let dialogo = dialogo(Some(titulo), Some(ajuda));
                             dialogo.add_response("ok", "Entendi");
                             dialogo.present(Some(&p.janela));
                         },

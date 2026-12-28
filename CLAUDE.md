@@ -66,6 +66,7 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 | Ícone errado no Dock | conexão nova assumiu as janelas; veja `dock.rs` |
 | `xdg-mime query` mostra o LibreOffice | resposta errada; confira com `gio mime <tipo>` |
 | Teclado americano no Windows | no Wayland o FreeRDP detecta `us`; veja `rdp::teclado`. Vale só em sessão nova |
+| Diálogo pisca sem parar | `AdwAlertDialog` com texto longo; crie sempre com `ajustes::dialogo` |
 | Terminal preto ao rodar PowerShell | o Windows Terminal ignora `-WindowStyle Hidden`; use `conhost.exe --headless` |
 | Acentos quebrados no PowerShell | o script precisa ser gravado com BOM |
 

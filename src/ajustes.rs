@@ -12,6 +12,13 @@ use std::time::Duration;
 
 pub const TITULO: &str = "Ajustes do Windows";
 
+/// Botões sempre lado a lado: sem isso, um texto longo faz a janela alternar os formatos sem parar.
+pub fn dialogo(titulo: Option<&str>, texto: Option<&str>) -> adw::AlertDialog {
+    let dialogo = adw::AlertDialog::new(titulo, texto);
+    dialogo.set_prefer_wide_layout(true);
+    dialogo
+}
+
 /// Executa `trabalho` fora da interface e entrega o resultado a `depois`, já de volta nela.
 pub fn segundo_plano<R: Send + 'static>(
     trabalho: impl FnOnce() -> Result<R> + Send + 'static,
@@ -102,7 +109,7 @@ impl Tela {
         botao: &str,
         sim: impl Fn(&T) + 'static,
     ) {
-        let dialogo = adw::AlertDialog::new(Some(titulo), Some(texto));
+        let dialogo = dialogo(Some(titulo), Some(texto));
         dialogo.add_responses(&[("nao", "Cancelar"), ("sim", botao)]);
         dialogo.set_response_appearance("sim", adw::ResponseAppearance::Destructive);
         dialogo.set_default_response(Some("nao"));

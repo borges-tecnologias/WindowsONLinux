@@ -5,6 +5,12 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.4.1 - 2026-12-28
+
+### Corrigido
+
+- A janela "Reparar o Windows?" piscava sem parar e não deixava clicar.
+
 ## 0.4.0 - 2026-12-27
 
 ### Adicionado
