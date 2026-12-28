@@ -61,6 +61,52 @@ pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()
     resultado
 }
 
+/// Marca a VM como em uso; vários programas podem usá-la ao mesmo tempo.
+pub struct Uso(File);
+
+impl Uso {
+    fn arquivo(p: &Caminhos) -> Result<File> {
+        pasta_privada(&p.runtime)?;
+        let caminho = p.runtime.join("uso.lock");
+        Ok(File::options().create(true).append(true).open(caminho)?)
+    }
+
+    pub fn iniciar(p: &Caminhos) -> Result<Self> {
+        let arquivo = Self::arquivo(p)?;
+        arquivo.lock_shared()?;
+        Ok(Self(arquivo))
+    }
+
+    /// Ninguém usa a VM agora nem usou durante `prazo`.
+    pub fn parado_ha(p: &Caminhos, prazo: Duration) -> Result<bool> {
+        let arquivo = Self::arquivo(p)?;
+        if arquivo.try_lock().is_err() {
+            return Ok(false);
+        }
+        let folga = Duration::from_secs(2);
+        Ok(arquivo
+            .metadata()?
+            .modified()?
+            .elapsed()
+            .unwrap_or_default()
+            + folga
+            >= prazo)
+    }
+}
+
+impl Drop for Uso {
+    fn drop(&mut self) {
+        let _ = self.0.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Com a área de trabalho aberta, a VM pode estar em uso sem nenhum programa em janela.
+pub fn sem_tela(p: &Caminhos) -> bool {
+    fs::read_to_string(p.runtime.join("qemu.pid"))
+        .and_then(|pid| fs::read(format!("/proc/{}/cmdline", pid.trim())))
+        .is_ok_and(|linha| linha.windows(14).any(|t| t == b"-display\0none\0"))
+}
+
 fn iniciar_tpm(p: &Caminhos) -> Result<Child> {
     pasta_privada(&p.dados.join("tpm"))?;
     let socket = socket_tpm(p);
@@ -245,6 +291,18 @@ mod testes {
         fs::write(&c.disco, b"x").unwrap();
         let erro = iniciar(&c, &p, &Midia::default(), false).unwrap_err();
         assert!(erro.to_string().contains("ocupada"), "{erro}");
+    }
+
+    #[test]
+    fn ocioso_so_sem_uso_e_depois_do_prazo() {
+        let (_d, p) = pasta();
+        let hora = Duration::from_secs(3600);
+        let uso = Uso::iniciar(&p).unwrap();
+        let _outro = Uso::iniciar(&p).unwrap();
+        assert!(!Uso::parado_ha(&p, Duration::ZERO).unwrap());
+        drop((uso, _outro));
+        assert!(Uso::parado_ha(&p, Duration::ZERO).unwrap());
+        assert!(!Uso::parado_ha(&p, hora).unwrap());
     }
 
     fn servidor_tcp(resposta: &'static [u8]) -> u16 {

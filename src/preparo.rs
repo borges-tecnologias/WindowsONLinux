@@ -10,14 +10,14 @@ pub const PACOTES: &str =
 
 pub fn verificar_espaco(livre_gb: u64, disco_gb: u32) -> Result<()> {
     ensure!(
-        livre_gb >= disco_gb.into(),
+        livre_gb >= u64::from(disco_gb),
         "faltam {} GB: há {livre_gb} GB livres e o disco da VM pode ocupar {disco_gb} GB",
         u64::from(disco_gb) - livre_gb
     );
     Ok(())
 }
 
-fn livre_gb(pasta: &Path) -> Result<u64> {
+pub fn livre_gb(pasta: &Path) -> Result<u64> {
     let saida = Command::new("df")
         .args(["--output=avail", "-B1"])
         .arg(pasta)

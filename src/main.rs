@@ -1,5 +1,7 @@
+mod ajustes;
 mod atalhos;
 mod config;
+mod disco;
 mod dock;
 mod preparo;
 mod qemu;
@@ -41,6 +43,8 @@ enum Comando {
         cliente: rdp::Cliente,
         /// Nome de um atalho (word) ou programa do Windows (notepad.exe)
         programa: String,
+        /// Documento do Ubuntu para abrir no programa
+        arquivo: Option<PathBuf>,
     },
     /// Cria no Ubuntu os atalhos dos programas do Windows
     Atalhos,
@@ -48,6 +52,11 @@ enum Comando {
     Senha,
     /// Pede ao Windows que desligue
     Desligar,
+    /// Abre a janela de Ajustes
+    Ajustes,
+    /// Desliga a VM se ela ficar sem uso pelo tempo dos Ajustes
+    #[command(hide = true)]
+    Ocioso,
     /// Diz se a VM está ligada
     Estado,
 }
@@ -73,6 +82,20 @@ fn garantir_windows(c: &Config, p: &Caminhos) -> Result<()> {
         vm::iniciar(c, p, &Midia::default(), false)?;
     }
     esperar_windows(c)
+}
+
+/// Segue contando depois que este processo termina.
+fn vigiar_ociosidade() -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    Command::new(std::env::current_exe()?)
+        .arg("ocioso")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()?;
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -130,7 +153,12 @@ fn executar(cli: Cli) -> Result<()> {
                 esperar_windows(&c)?;
             }
         }
-        Comando::Abrir { cliente, programa } => {
+        Comando::Abrir {
+            cliente,
+            programa,
+            arquivo,
+        } => {
+            let arquivo = arquivo.map(|a| rdp::caminho_windows(&c, &a)).transpose()?;
             let salvos = atalhos::salvos(&p);
             let nomes: Vec<_> = salvos.iter().map(|a| atalhos::id(&a.nome)).collect();
             let atalho = salvos.iter().find(|a| atalhos::id(&a.nome) == programa);
@@ -139,12 +167,17 @@ fn executar(cli: Cli) -> Result<()> {
                 None => (programa.as_str(), ""),
             };
             let classe = format!("janela-{}", atalhos::id(&programa));
-            let comando = rdp::comando(cliente, &c, alvo, argumentos, &classe)?;
+            let comando = rdp::comando(cliente, &c, alvo, argumentos, arquivo.as_deref(), &classe)?;
+            let uso = vm::Uso::iniciar(&p)?;
             garantir_windows(&c, &p)?;
             let mut filho = rdp::abrir(cliente, comando)?;
-            rdp::conferir(dock::acompanhar(&mut filho, &nomes)?)?;
+            let status = dock::acompanhar(&mut filho, &nomes);
+            drop(uso);
+            vigiar_ociosidade()?;
+            rdp::conferir(status?)?;
         }
         Comando::Atalhos => {
+            let _uso = vm::Uso::iniciar(&p)?;
             garantir_windows(&c, &p)?;
             println!("Lendo os programas do Windows...");
             let nomes = atalhos::atualizar(&c, &p, &config::home()?)?;
@@ -158,6 +191,16 @@ fn executar(cli: Cli) -> Result<()> {
             println!("Desligando o Windows...");
             vm::desligar(&p, Duration::from_secs(120))?;
             println!("VM desligada.");
+        }
+        Comando::Ajustes => ajustes::abrir(c, p)?,
+        Comando::Ocioso => {
+            if c.ocioso_min > 0 {
+                let prazo = Duration::from_secs(u64::from(c.ocioso_min) * 60);
+                std::thread::sleep(prazo);
+                if vm::Uso::parado_ha(&p, prazo)? && vm::sem_tela(&p) {
+                    vm::desligar(&p, Duration::from_secs(120))?;
+                }
+            }
         }
         Comando::Estado => println!("{:?}", vm::estado(&p)),
     }

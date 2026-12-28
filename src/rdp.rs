@@ -1,6 +1,7 @@
-use crate::config::Config;
+use crate::config::{Config, nome_pasta};
 use anyhow::{Context, Result, bail, ensure};
 use std::io::{IsTerminal, Write, stdin};
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -9,16 +10,53 @@ pub enum Cliente {
     Freerdp,
 }
 
+/// O FreeRDP separa subopções por vírgula e não tem como escapar aspas simples.
 pub fn validar(programa: &str, argumentos: &str) -> Result<()> {
     ensure!(!programa.is_empty(), "programa vazio");
-    for texto in [programa, argumentos] {
-        // O FreeRDP separa subopções por vírgula.
-        ensure!(
-            !texto.contains(|l: char| l.is_control() || l == ','),
-            "programa com vírgula ou caractere inválido"
-        );
-    }
+    ensure!(
+        !programa.contains([',', '"']) && !argumentos.contains(','),
+        "programa com vírgula ou aspas"
+    );
+    sem_invalidos(programa)?;
+    sem_invalidos(argumentos)
+}
+
+fn sem_invalidos(texto: &str) -> Result<()> {
+    ensure!(
+        !texto.contains(|l: char| l.is_control() || l == '\''),
+        "o FreeRDP não aceita apóstrofo (') no nome: {texto}"
+    );
     Ok(())
+}
+
+/// Onde o Windows enxerga um arquivo do Ubuntu, já entre aspas.
+pub fn caminho_windows(c: &Config, arquivo: &Path) -> Result<String> {
+    let real = arquivo
+        .canonicalize()
+        .with_context(|| format!("não achei o arquivo {}", arquivo.display()))?;
+    for pasta in &c.pastas {
+        let Ok(base) = pasta.canonicalize() else {
+            continue;
+        };
+        let Ok(resto) = real.strip_prefix(&base) else {
+            continue;
+        };
+        let resto = resto.to_str().context("arquivo com nome inválido")?;
+        ensure!(
+            !resto.contains(['"', '\\', ':', '*', '?', '<', '>', '|']),
+            "o Windows não aceita o nome deste arquivo: {resto}"
+        );
+        sem_invalidos(resto)?;
+        return Ok(format!(
+            r#""\\tsclient\{}\{}""#,
+            nome_pasta(pasta)?,
+            resto.replace('/', r"\")
+        ));
+    }
+    bail!(
+        "{} está fora das pastas compartilhadas. Adicione a pasta dele nos Ajustes do janela",
+        real.display()
+    )
 }
 
 /// `classe` liga a janela ao atalho de mesmo nome no Dock. A senha nunca vai nos argumentos.
@@ -27,6 +65,7 @@ pub fn comando(
     c: &Config,
     programa: &str,
     argumentos: &str,
+    arquivo: Option<&str>,
     classe: &str,
 ) -> Result<Command> {
     ensure!(
@@ -34,6 +73,11 @@ pub fn comando(
         "preencha usuario na configuração com sua conta do Windows"
     );
     validar(programa, argumentos)?;
+    // Entre aspas, o nome do arquivo pode ter vírgula.
+    let argumentos = match arquivo {
+        Some(arquivo) => format!("{argumentos} {arquivo}").trim_start().to_owned(),
+        None => argumentos.to_owned(),
+    };
     let servidor = format!("127.0.0.1:{}", c.rdp_porta);
     Ok(match cliente {
         Cliente::Ironrdp => {
@@ -61,18 +105,26 @@ pub fn comando(
                     format!("/app:program:{programa},cmd:{argumentos}")
                 })
                 .arg(format!("/wm-class:{classe}"))
-                .args(["/cert:tofu", "/from-stdin:force", "+clipboard", "/sound"]);
+                .args(["/cert:tofu", "/from-stdin:force"]);
+            cmd.arg(if c.area_transferencia {
+                "+clipboard"
+            } else {
+                "-clipboard"
+            });
+            if c.escala != 100 {
+                cmd.arg(format!("/scale:{}", c.escala));
+            }
+            for (ligado, opcao) in [
+                (c.som, "/sound"),
+                (c.microfone, "/microphone"),
+                (c.impressoras, "/printer"),
+            ] {
+                if ligado {
+                    cmd.arg(opcao);
+                }
+            }
             for pasta in &c.pastas {
-                let caminho = pasta.to_str().context("pasta com nome inválido")?;
-                let nome = pasta
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .context("pasta sem nome")?;
-                ensure!(
-                    !caminho.contains(','),
-                    "o FreeRDP não aceita vírgula em {caminho}"
-                );
-                cmd.arg(format!("/drive:{nome},{caminho}"));
+                cmd.arg(format!("/drive:{},{}", nome_pasta(pasta)?, pasta.display()));
             }
             cmd
         }
@@ -100,6 +152,31 @@ pub fn salvar_senha() -> Result<()> {
         .status()
         .context("falta o secret-tool. Instale com: sudo apt install libsecret-tools")?;
     ensure!(status.success(), "a senha não foi salva");
+    Ok(())
+}
+
+/// O mesmo que `salvar_senha`, para a janela de Ajustes.
+pub fn salvar_senha_texto(senha: &str) -> Result<()> {
+    ensure!(
+        !senha.is_empty() && !senha.contains('\n'),
+        "senha vazia ou inválida"
+    );
+    let mut filho = Command::new("secret-tool")
+        .args([
+            "store",
+            "--label=janela: senha do Windows",
+            "aplicativo",
+            "janela",
+        ])
+        .stdin(Stdio::piped())
+        .spawn()
+        .context("falta o secret-tool. Instale com: sudo apt install libsecret-tools")?;
+    filho
+        .stdin
+        .take()
+        .context("sem entrada")?
+        .write_all(senha.as_bytes())?;
+    ensure!(filho.wait()?.success(), "a senha não foi salva");
     Ok(())
 }
 
@@ -151,7 +228,7 @@ mod testes {
         }
     }
     fn args(cliente: Cliente, programa: &str) -> Vec<String> {
-        let cmd = comando(cliente, &com_usuario(), programa, "", "janela-x").unwrap();
+        let cmd = comando(cliente, &com_usuario(), programa, "", None, "janela-x").unwrap();
         cmd.get_args()
             .map(|a| a.to_str().unwrap().to_owned())
             .collect()
@@ -186,6 +263,7 @@ mod testes {
             &com_usuario(),
             "a.exe",
             "/x y",
+            None,
             "janela-a",
         )
         .unwrap();
@@ -202,8 +280,57 @@ mod testes {
     }
     #[test]
     fn recusa_entradas_ruins() {
-        assert!(comando(Cliente::Ironrdp, &com_usuario(), "a\nb", "", "x").is_err());
-        assert!(comando(Cliente::Freerdp, &com_usuario(), "a,b", "", "x").is_err());
-        assert!(comando(Cliente::Freerdp, &cfg(), "x", "", "x").is_err());
+        assert!(comando(Cliente::Ironrdp, &com_usuario(), "a\nb", "", None, "x").is_err());
+        assert!(comando(Cliente::Freerdp, &com_usuario(), "a,b", "", None, "x").is_err());
+        assert!(comando(Cliente::Freerdp, &cfg(), "x", "", None, "x").is_err());
+    }
+
+    #[test]
+    fn arquivo_vira_caminho_do_windows() {
+        let d = tempfile::tempdir().unwrap();
+        let docs = d.path().join("Documentos");
+        std::fs::create_dir_all(docs.join("sub")).unwrap();
+        let c = Config {
+            pastas: vec![docs.clone()],
+            ..com_usuario()
+        };
+        let criar = |p: &Path| std::fs::write(p, "").unwrap();
+        let bom = docs.join("sub/ação, 1.docx");
+        criar(&bom);
+        let windows = caminho_windows(&c, &bom).unwrap();
+        assert_eq!(windows, r#""\\tsclient\Documentos\sub\ação, 1.docx""#);
+        let cmd = comando(Cliente::Freerdp, &c, WORD, "", Some(&windows), "x").unwrap();
+        let esperado = format!("/app:program:{WORD},cmd:{windows}");
+        assert!(cmd.get_args().any(|a| a == esperado.as_str()));
+
+        for ruim in [
+            docs.join("d'agua.docx"),
+            docs.join("a\"b.docx"),
+            d.path().join("fora.docx"),
+        ] {
+            criar(&ruim);
+            assert!(caminho_windows(&c, &ruim).is_err(), "{ruim:?}");
+        }
+        // Um link dentro da pasta não expõe o que está fora dela.
+        let link = docs.join("link.docx");
+        std::os::unix::fs::symlink(d.path().join("fora.docx"), &link).unwrap();
+        assert!(caminho_windows(&c, &link).is_err());
+    }
+
+    #[test]
+    fn integracao_segue_os_ajustes() {
+        let c = Config {
+            som: false,
+            area_transferencia: false,
+            microfone: true,
+            escala: 140,
+            ..com_usuario()
+        };
+        let cmd = comando(Cliente::Freerdp, &c, "a.exe", "", None, "x").unwrap();
+        let a: Vec<_> = cmd.get_args().map(|a| a.to_str().unwrap()).collect();
+        assert!(
+            a.contains(&"-clipboard") && a.contains(&"/microphone") && a.contains(&"/scale:140")
+        );
+        assert!(!a.contains(&"/sound") && !a.contains(&"/printer"));
     }
 }

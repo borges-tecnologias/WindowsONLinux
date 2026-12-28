@@ -1,10 +1,12 @@
 use crate::config::{Caminhos, Config};
 use crate::preparo::pasta_privada;
 use crate::rdp::{self, Cliente};
+use adw::gio::{self, prelude::AppInfoExt};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -64,6 +66,7 @@ fn listar(c: &Config, troca: &Path) -> Result<Vec<Atalho>> {
         &so_troca,
         "powershell.exe",
         argumentos,
+        None,
         "janela-atalhos",
     )?;
     let mut filho = rdp::abrir(Cliente::Freerdp, comando)?;
@@ -95,41 +98,82 @@ fn esperar_lista(filho: &mut std::process::Child, troca: &Path) -> Result<Vec<At
     }
 }
 
+pub struct Tipo {
+    pub extensao: &'static str,
+    pub nome: &'static str,
+    executavel: &'static str,
+    mimes: [&'static str; 2],
+}
+
+pub const TIPOS: [Tipo; 3] = [
+    Tipo {
+        extensao: "docx",
+        nome: "Word (.docx e .doc)",
+        executavel: r"\WINWORD.EXE",
+        mimes: [
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/msword",
+        ],
+    },
+    Tipo {
+        extensao: "xlsx",
+        nome: "Excel (.xlsx e .xls)",
+        executavel: r"\EXCEL.EXE",
+        mimes: [
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-excel",
+        ],
+    },
+    Tipo {
+        extensao: "pptx",
+        nome: "PowerPoint (.pptx e .ppt)",
+        executavel: r"\POWERPNT.EXE",
+        mimes: [
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/vnd.ms-powerpoint",
+        ],
+    },
+];
+
+impl Tipo {
+    fn abre_com(&self, a: &Atalho) -> bool {
+        a.programa.to_uppercase().ends_with(self.executavel)
+    }
+}
+
+pub fn escapar_exec(executavel: &Path) -> String {
+    let exe = executavel.display().to_string();
+    format!("\"{}\"", exe.replace('\\', r"\\").replace('"', "\\\""))
+}
+
 fn desktop(a: &Atalho, executavel: &Path, icone: Option<&Path>) -> String {
     let id = id(&a.nome);
     let nome: String = a.nome.chars().filter(|l| !l.is_control()).collect();
-    let exe = executavel
-        .display()
-        .to_string()
-        .replace('\\', r"\\")
-        .replace('"', "\\\"");
+    let exe = escapar_exec(executavel);
     let icone = icone.map_or("application-x-executable".into(), |i| {
         i.display().to_string()
     });
+    let (arquivo, mimes) = match TIPOS.iter().find(|t| t.abre_com(a)) {
+        Some(t) => (" %f", format!("MimeType={};\n", t.mimes.join(";"))),
+        None => ("", String::new()),
+    };
     format!(
         "[Desktop Entry]\nType=Application\nName={}\nComment=Programa do Windows\n\
-         Exec=\"{exe}\" abrir {id}\nIcon={icone}\nStartupWMClass=janela-{id}\n\
-         StartupNotify=false\nTerminal=false\nX-Janela=true\n",
+         Exec={exe} abrir {id}{arquivo}\nIcon={icone}\nStartupWMClass=janela-{id}\n\
+         StartupNotify=false\nTerminal=false\n{mimes}X-Janela=true\n",
         nome.replace('\\', r"\\")
     )
 }
 
-/// Grava os atalhos novos e remove só os antigos criados pelo próprio janela.
-fn publicar(
-    p: &Caminhos,
-    lista: Vec<Atalho>,
-    troca: &Path,
-    menu: &Path,
-    executavel: &Path,
-) -> Result<Vec<String>> {
+/// Guarda a lista e os ícones que o Windows enviou.
+fn guardar(p: &Caminhos, lista: Vec<Atalho>, troca: &Path) -> Result<()> {
     let icones = p.dados.join("icones");
     pasta_privada(&icones)?;
-    fs::create_dir_all(menu)?;
-    let mut publicados: Vec<Atalho> = vec![];
+    let mut guardados: Vec<Atalho> = vec![];
     for a in lista {
         let id = id(&a.nome);
         if id.is_empty()
-            || publicados.iter().any(|b| self::id(&b.nome) == id)
+            || guardados.iter().any(|b| self::id(&b.nome) == id)
             || rdp::validar(&a.programa, &a.argumentos).is_err()
         {
             continue;
@@ -138,27 +182,33 @@ fn publicar(
             .file_name()
             .and_then(|n| fs::read(troca.join(n)).ok())
             .filter(|b| b.starts_with(b"\x89PNG"));
-        let icone: Option<PathBuf> = match png {
-            Some(bytes) => {
-                let destino = icones.join(format!("{id}.png"));
-                fs::write(&destino, bytes)?;
-                Some(destino)
-            }
-            None => None,
-        };
-        let texto = desktop(&a, executavel, icone.as_deref());
-        fs::write(menu.join(format!("janela-{id}.desktop")), texto)?;
-        publicados.push(a);
+        if let Some(bytes) = png {
+            fs::write(icones.join(format!("{id}.png")), bytes)?;
+        }
+        guardados.push(a);
     }
     ensure!(
-        !publicados.is_empty(),
+        !guardados.is_empty(),
         "o Windows não informou nenhum programa"
     );
     fs::write(
         p.dados.join("atalhos.json"),
-        serde_json::to_string_pretty(&publicados)?,
+        serde_json::to_string_pretty(&guardados)?,
     )?;
+    Ok(())
+}
 
+/// Deixa o menu igual à lista guardada e remove só os atalhos criados pelo próprio janela.
+fn sincronizar(c: &Config, p: &Caminhos, menu: &Path, executavel: &Path) -> Result<Vec<String>> {
+    fs::create_dir_all(menu)?;
+    let mut visiveis = salvos(p);
+    visiveis.retain(|a| !c.ocultos.contains(&id(&a.nome)));
+    for a in &visiveis {
+        let id = id(&a.nome);
+        let icone = p.dados.join(format!("icones/{id}.png"));
+        let texto = desktop(a, executavel, icone.exists().then_some(&icone));
+        fs::write(menu.join(format!("janela-{id}.desktop")), texto)?;
+    }
     for entrada in fs::read_dir(menu)? {
         let caminho = entrada?.path();
         let nome = caminho
@@ -172,25 +222,72 @@ fn publicar(
         else {
             continue;
         };
-        let atual = publicados.iter().any(|a| self::id(&a.nome) == id);
+        let atual = visiveis.iter().any(|a| self::id(&a.nome) == id);
         if !atual && fs::read_to_string(&caminho)?.contains("\nX-Janela=true\n") {
             fs::remove_file(&caminho)?;
         }
     }
-    Ok(publicados.into_iter().map(|a| a.nome).collect())
+    Ok(visiveis.into_iter().map(|a| a.nome).collect())
+}
+
+/// Define ou desfaz o Office como programa padrão, conforme os Ajustes.
+fn associar(c: &Config, p: &Caminhos) -> Result<()> {
+    let salvos = salvos(p);
+    for tipo in &TIPOS {
+        let atalho = salvos
+            .iter()
+            .filter(|a| tipo.abre_com(a))
+            .map(|a| id(&a.nome))
+            .find(|id| !c.ocultos.contains(id))
+            .filter(|_| c.tipos.iter().any(|t| t == tipo.extensao));
+        for mime in tipo.mimes {
+            let atual = gio::AppInfo::default_for_type(mime, false).and_then(|a| a.id());
+            if let Some(id) = &atalho {
+                let status = Command::new("xdg-mime")
+                    .args(["default", &format!("janela-{id}.desktop"), mime])
+                    .status()
+                    .context("não consegui executar o xdg-mime")?;
+                ensure!(status.success(), "não consegui associar {}", tipo.nome);
+            } else if atual.is_some_and(|a| a.starts_with("janela-")) {
+                gio::AppInfo::reset_type_associations(mime);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Reaplica os Ajustes aos atalhos, sem precisar do Windows.
+pub fn aplicar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
+    let menu = home.join(".local/share/applications");
+    let exe = std::env::current_exe()?;
+    let nomes = sincronizar(c, p, &menu, &exe)?;
+    let ajustes = format!(
+        "[Desktop Entry]\nType=Application\nName=Ajustes do janela\n\
+         Comment=Configura o Windows e seus programas\nExec={} ajustes\n\
+         Icon=preferences-system\nTerminal=false\nCategories=Settings;\n",
+        escapar_exec(&exe)
+    );
+    fs::write(
+        menu.join(format!("{}.desktop", crate::ajustes::ID)),
+        ajustes,
+    )?;
+    associar(c, p)?;
+    // Só acelera o "Abrir com"; sem ele os atalhos continuam funcionando.
+    let _ = Command::new("update-desktop-database").arg(&menu).status();
+    Ok(nomes)
 }
 
 pub fn atualizar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
     let troca = p.dados.join("troca");
     let lista = listar(c, &troca)?;
-    let menu = home.join(".local/share/applications");
-    publicar(p, lista, &troca, &menu, &std::env::current_exe()?)
+    guardar(p, lista, &troca)?;
+    aplicar(c, p, home)
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
-    use crate::config::testes::caminhos;
+    use crate::config::testes::{caminhos, cfg};
 
     fn atalho(nome: &str) -> Atalho {
         Atalho {
@@ -222,26 +319,39 @@ mod testes {
         fs::create_dir_all(&troca).unwrap();
         fs::write(troca.join("0.png"), b"\x89PNG...").unwrap();
         let exe = Path::new("/bin/janela");
-        publicar(
-            &p,
-            vec![atalho("Word"), atalho("Velho")],
-            &troca,
-            &menu,
-            exe,
-        )
-        .unwrap();
+        guardar(&p, vec![atalho("Word"), atalho("Velho")], &troca).unwrap();
+        sincronizar(&cfg(), &p, &menu, exe).unwrap();
+        assert!(menu.join("janela-velho.desktop").exists());
         fs::write(menu.join("janela-minha.desktop"), "[Desktop Entry]\n").unwrap();
         fs::write(menu.join("outro.desktop"), "X").unwrap();
 
-        publicar(&p, vec![atalho("Word")], &troca, &menu, exe).unwrap();
+        guardar(&p, vec![atalho("Word")], &troca).unwrap();
+        sincronizar(&cfg(), &p, &menu, exe).unwrap();
         assert!(!menu.join("janela-velho.desktop").exists());
         assert!(menu.join("janela-minha.desktop").exists() && menu.join("outro.desktop").exists());
         let word = fs::read_to_string(menu.join("janela-word.desktop")).unwrap();
         assert!(word.contains("Exec=\"/bin/janela\" abrir word\n"));
         assert!(word.contains("StartupWMClass=janela-word\n") && word.contains("icones/word.png"));
+
+        assert!(guardar(&p, vec![], &troca).is_err());
         assert_eq!(salvos(&p), [atalho("Word")]);
 
-        assert!(publicar(&p, vec![], &troca, &menu, exe).is_err());
-        assert!(menu.join("janela-word.desktop").exists());
+        let oculto = Config {
+            ocultos: vec!["word".into()],
+            ..cfg()
+        };
+        assert!(sincronizar(&oculto, &p, &menu, exe).unwrap().is_empty());
+        assert!(!menu.join("janela-word.desktop").exists());
+    }
+
+    #[test]
+    fn word_recebe_arquivos() {
+        let word = Atalho {
+            programa: r"C:\x\WINWORD.EXE".into(),
+            ..atalho("Word")
+        };
+        let texto = desktop(&word, Path::new("/bin/janela"), None);
+        assert!(texto.contains(" abrir word %f\n") && texto.contains("wordprocessingml.document;"));
+        assert!(!desktop(&atalho("Paint"), Path::new("/b"), None).contains("MimeType"));
     }
 }

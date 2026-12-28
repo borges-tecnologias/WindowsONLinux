@@ -1,4 +1,4 @@
-use crate::config::{Caminhos, Config, Rede};
+use crate::config::{Caminhos, Config, Rede, ler_porta};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -86,11 +86,11 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
     } else {
         ""
     };
-    opt!(
-        "-netdev",
-        "user,id=rede,{restrito}hostfwd=tcp:127.0.0.1:{}-:3389",
-        c.rdp_porta
-    );
+    let mut portas = format!("hostfwd=tcp:127.0.0.1:{}-:3389", c.rdp_porta);
+    for (local, windows) in c.portas.iter().filter_map(|p| ler_porta(p).ok()) {
+        portas += &format!(",hostfwd=tcp:127.0.0.1:{local}-:{windows}");
+    }
+    opt!("-netdev", "user,id=rede,{restrito}{portas}");
     opt!("-device", "e1000e,netdev=rede");
     opt!("-device", "qemu-xhci");
     opt!("-device", "usb-tablet");
@@ -149,6 +149,14 @@ mod testes {
     #[test]
     fn rdp_fica_so_no_localhost() {
         assert!(linha(&cfg()).contains("hostfwd=tcp:127.0.0.1:33890-:3389"));
+    }
+    #[test]
+    fn portas_extras_so_no_localhost() {
+        let l = linha(&Config {
+            portas: vec!["8080:80".into()],
+            ..cfg()
+        });
+        assert!(l.contains(",hostfwd=tcp:127.0.0.1:8080-:80"));
     }
     #[test]
     fn rede_isolada_corta_internet() {
