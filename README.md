@@ -92,4 +92,5 @@ Para outro sistema operacional, veja "Levar para outro sistema" em [ARQUITETURA.
 
 - [ARQUITETURA.md](ARQUITETURA.md): como funciona e por quê.
 - [CLAUDE.md](CLAUDE.md): instruções para Claude Code e OpenCode.
+- [INSTRUCOES.md](INSTRUCOES.md): passo a passo para recriar, melhorar e compilar com um agente.
 - [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão.
