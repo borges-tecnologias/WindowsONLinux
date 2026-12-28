@@ -1,6 +1,7 @@
 mod config;
 mod preparo;
 mod qemu;
+mod rdp;
 mod vm;
 
 use anyhow::{Context, Result, ensure};
@@ -31,6 +32,12 @@ enum Comando {
         #[arg(long, requires = "tela")]
         iso: Option<PathBuf>,
     },
+    /// Abre um programa do Windows como janela
+    Abrir {
+        #[arg(long)]
+        cliente: rdp::Cliente,
+        programa: String,
+    },
     /// Pede ao Windows que desligue
     Desligar,
     /// Diz se a VM está ligada
@@ -43,6 +50,14 @@ fn achar_iso(iso: &Path) -> Result<PathBuf> {
         .with_context(|| format!("não achei a ISO {}", iso.display()))?;
     ensure!(iso.is_file(), "{} não é um arquivo", iso.display());
     Ok(iso)
+}
+
+fn esperar_windows(c: &Config) -> Result<()> {
+    println!("Esperando o Windows...");
+    vm::esperar_rdp(c.rdp_porta, Duration::from_secs(180))
+        .context("a VM está ligada; para ver a tela, desligue e use: janela iniciar --tela")?;
+    println!("Windows pronto.");
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -84,12 +99,22 @@ fn main() -> Result<()> {
             };
             vm::iniciar(&c, &p, &midia, tela)?;
             if !tela {
-                println!("VM ligada. Esperando o Windows...");
-                vm::esperar_rdp(c.rdp_porta, Duration::from_secs(180)).context(
-                    "a VM está ligada; para ver a tela, desligue e use: janela iniciar --tela",
-                )?;
-                println!("Windows pronto.");
+                esperar_windows(&c)?;
             }
+        }
+        Comando::Abrir { cliente, programa } => {
+            let mut comando = rdp::comando(cliente, &c, &programa)?;
+            if vm::estado(&p) == vm::Estado::Desligada {
+                vm::iniciar(&c, &p, &Midia::default(), false)?;
+            }
+            esperar_windows(&c)?;
+            let status = comando
+                .status()
+                .context("não consegui executar o cliente RDP")?;
+            ensure!(
+                status.success(),
+                "o cliente RDP terminou com erro ({status})"
+            );
         }
         Comando::Desligar => {
             println!("Desligando o Windows...");

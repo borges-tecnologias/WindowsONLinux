@@ -1,6 +1,6 @@
 use crate::config::{Caminhos, Config, Rede};
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub struct Midia<'a> {
@@ -19,6 +19,11 @@ fn com_caminho(prefixo: &str, caminho: &Path) -> OsString {
         }
     }
     OsString::from_vec(saida)
+}
+
+/// Fica nos dados porque o AppArmor do Ubuntu só libera ao swtpm a pasta pessoal.
+pub fn socket_tpm(p: &Caminhos) -> PathBuf {
+    p.dados.join("tpm/swtpm.sock")
 }
 
 pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsString> {
@@ -90,7 +95,7 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
     if c.tpm {
         opt(
             "-chardev",
-            &com_caminho("socket,id=chrtpm,path=", &p.runtime.join("tpm.sock")),
+            &com_caminho("socket,id=chrtpm,path=", &socket_tpm(p)),
         );
         opt!("-tpmdev", "emulator,id=tpm0,chardev=chrtpm");
         opt!("-device", "tpm-crb,tpmdev=tpm0");
@@ -118,7 +123,7 @@ pub fn args_swtpm(p: &Caminhos) -> Vec<OsString> {
         "--tpmstate".into(),
         com_caminho("dir=", &p.dados.join("tpm")),
         "--ctrl".into(),
-        com_caminho("type=unixio,path=", &p.runtime.join("tpm.sock")),
+        com_caminho("type=unixio,path=", &socket_tpm(p)),
         "--terminate".into(),
     ]
 }

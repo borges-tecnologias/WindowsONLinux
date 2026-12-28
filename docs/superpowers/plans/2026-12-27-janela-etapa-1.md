@@ -173,6 +173,7 @@ O redirecionamento do QEMU aceita TCP antes de o Windows subir. `esperar_rdp` en
 
 - `janela iniciar --tela --iso <ISO>` foi acrescentado: sem ele, uma instalação interrompida não teria como continuar.
 - O `swtpm` roda como processo filho, e não com `--daemon`, para ser encerrado se o QEMU falhar.
+- O socket do TPM fica em `~/.local/share/janela/tpm`: o AppArmor do Ubuntu bloqueia o swtpm em `$XDG_RUNTIME_DIR/janela`.
 
 ### Task 5: Abrir um programa como janela
 
@@ -183,8 +184,8 @@ O redirecionamento do QEMU aceita TCP antes de o Windows subir. `esperar_rdp` en
 - `comando(Cliente, &Config, programa: &str) -> Result<Command>`
 - CLI: `janela abrir --cliente <ironrdp|freerdp> <programa>` (cliente obrigatório nesta etapa)
 
-- [ ] **Step 1:** Instalar com `cargo install ironrdp-viewer --version 0.2.0 --locked`. Ler `ironrdp-viewer --help` e `xfreerdp3 /help` e anotar em `docs/teste-clientes.md` as opções de RemoteApp, certificado e entrada de senha.
-- [ ] **Step 2: Testes que falham**
+- [x] **Step 1:** Instalar com `cargo install ironrdp-viewer --version 0.2.0 --locked`. Ler `ironrdp-viewer --help` e `xfreerdp3 /help` e anotar em `docs/teste-clientes.md` as opções de RemoteApp, certificado e entrada de senha.
+- [x] **Step 2: Testes que falham**
 
 ```rust
 #[test] fn programa_com_espaco_e_um_argumento_so() {
@@ -202,8 +203,8 @@ O redirecionamento do QEMU aceita TCP antes de o Windows subir. `esperar_rdp` en
 #[test] fn usuario_vazio_e_erro() { assert!(comando(Cliente::Freerdp, &sem_usuario(), "x").is_err()); }
 ```
 
-- [ ] **Step 3:** Implementar com as opções anotadas. FreeRDP recebe pastas, área de transferência, som e certificado `tofu`. A senha é pedida pelo próprio cliente no terminal.
-- [ ] **Step 4:** `cargo test` passa. Commit `feat: abrir programa como janela`.
+- [x] **Step 3:** Implementar com as opções anotadas. FreeRDP recebe pastas, área de transferência, som e certificado `tofu`. A senha é pedida pelo próprio cliente no terminal.
+- [x] **Step 4:** `cargo test` passa. Commit `feat: abrir programa como janela`.
 
 ### Task 6: Teste real
 

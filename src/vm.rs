@@ -1,6 +1,6 @@
 use crate::config::{Caminhos, Config, Host};
 use crate::preparo::{PACOTES, pasta_privada};
-use crate::qemu::{Midia, args_qemu, args_swtpm};
+use crate::qemu::{Midia, args_qemu, args_swtpm, socket_tpm};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::fs::{self, File};
@@ -63,7 +63,7 @@ pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()
 
 fn iniciar_tpm(p: &Caminhos) -> Result<Child> {
     pasta_privada(&p.dados.join("tpm"))?;
-    let socket = p.runtime.join("tpm.sock");
+    let socket = socket_tpm(p);
     match fs::remove_file(&socket) {
         Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
         _ => {}
