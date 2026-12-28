@@ -5,6 +5,13 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.6.0 - 2026-12-28
+
+### Adicionado
+
+- Barra de progresso, percentual, GB e tempo restante ao exportar e importar, no app e no terminal.
+- Botão **Cancelar** na exportação e na importação. Apaga só o arquivo incompleto; o Windows não muda.
+
 ## 0.5.0 - 2026-12-28
 
 ### Adicionado

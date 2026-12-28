@@ -1,5 +1,6 @@
 //! Janela principal: programas, estado do Windows e a engrenagem que leva aos Ajustes.
 use crate::ajustes::{self, dialogo, segundo_plano};
+use crate::backup::{Andamento, Avisar, Cancelado};
 use crate::config::{Caminhos, Config, Host, Tema, home};
 use crate::{atalhos, rdp, tema, vm};
 use adw::prelude::*;
@@ -9,7 +10,9 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::rc::Rc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Interno: mudar faria o Dock perder o app fixado.
 pub const ID: &str = "br.janela.Janela";
@@ -27,6 +30,11 @@ struct Painel {
     /// Página aberta pelo menu, no lugar dos programas.
     pagina: Cell<Option<&'static str>>,
     tarefa_atual: RefCell<String>,
+    barra: gtk::ProgressBar,
+    cancelar: gtk::Button,
+    cancelado: Arc<AtomicBool>,
+    /// Escrito pela tarefa em segundo plano, com a hora em que a etapa começou.
+    andamento: Arc<Mutex<Option<(Andamento, Instant)>>>,
     mostrados: RefCell<Vec<atalhos::Atalho>>,
 }
 
@@ -56,14 +64,16 @@ impl Painel {
         if self.ocupado.replace(true) {
             return self.avisar("Espere a operação atual terminar");
         }
-        self.avisar(texto);
         self.tarefa_atual.replace(texto.to_owned());
+        self.cancelado.store(false, Ordering::Relaxed);
         self.atualizar();
         let (p, caminhos) = (self.clone(), self.caminhos.clone());
         segundo_plano(
             move || trabalho(Config::carregar(&caminhos)?, caminhos),
             move |resultado| {
                 p.ocupado.set(false);
+                p.andamento.lock().unwrap_or_else(|e| e.into_inner()).take();
+                p.mostrar_andamento();
                 match resultado {
                     Ok(valor) => depois(&p, valor),
                     Err(erro) => p.avisar(&format!("{erro:#}")),
@@ -76,11 +86,33 @@ impl Painel {
         );
     }
 
+    fn mostrar_andamento(&self) {
+        let atual = *self.andamento.lock().unwrap_or_else(|e| e.into_inner());
+        self.barra.set_visible(atual.is_some());
+        self.cancelar.set_visible(atual.is_some());
+        self.energia.set_visible(atual.is_none());
+        let cancelado = self.cancelado.load(Ordering::Relaxed);
+        self.cancelar.set_sensitive(!cancelado);
+        if atual.is_some() && cancelado {
+            self.estado.set_text("Cancelando…");
+            return self.barra.pulse();
+        }
+        let Some((a, inicio)) = atual else { return };
+        self.estado.set_text(&a.descrever(inicio.elapsed()));
+        match a.fracao() {
+            Some(fracao) => self.barra.set_fraction(fracao),
+            None => self.barra.pulse(),
+        }
+    }
+
     fn atualizar(&self) {
         let ligada = vm::estado(&self.caminhos) == vm::Estado::Ligada;
         let c = Config::carregar(&self.caminhos).ok();
         let instalada = c.as_ref().is_some_and(|c| c.disco.is_file());
-        let tarefa = self.tarefa_atual.borrow();
+        let tarefa = match *self.andamento.lock().unwrap_or_else(|e| e.into_inner()) {
+            Some((a, inicio)) => a.descrever(inicio.elapsed()),
+            None => self.tarefa_atual.borrow().clone(),
+        };
         self.estado.set_text(match (self.ocupado.get(), ligada) {
             (true, _) => &tarefa,
             (_, true) => "Windows ligado",
@@ -125,6 +157,7 @@ impl Painel {
             }
             self.mostrados.replace(lista);
         }
+        self.mostrar_andamento();
     }
 
     fn bloco(&self, a: &atalhos::Atalho) -> gtk::FlowBoxChild {
@@ -357,7 +390,7 @@ impl Painel {
             Some(&self.janela),
             gio::Cancellable::NONE,
             move |resposta| {
-                p.com_arquivo(resposta, texto, titulo, move |c, p, iso| {
+                p.com_arquivo(resposta, texto, titulo, move |c, p, iso, _| {
                     trabalho(c, p, iso).map(|()| ajuda.to_owned())
                 });
             },
@@ -407,7 +440,7 @@ impl Painel {
         resposta: Result<gio::File, glib::Error>,
         texto: &str,
         titulo: &'static str,
-        trabalho: impl FnOnce(&Config, &Caminhos, &Path) -> Result<String> + Send + 'static,
+        trabalho: impl FnOnce(&Config, &Caminhos, &Path, Avisar) -> Result<String> + Send + 'static,
     ) {
         // Cancelar também chega aqui como erro.
         let Some(arquivo) = resposta.ok().and_then(|a| a.path()) else {
@@ -422,9 +455,22 @@ impl Painel {
         {
             ajustes.close();
         }
+        let (andamento, cancelado) = (self.andamento.clone(), self.cancelado.clone());
         self.tarefa(
             texto,
-            move |c, caminhos| trabalho(&c, &caminhos, &arquivo),
+            move |c, caminhos| {
+                let avisar = |novo: Andamento| {
+                    anyhow::ensure!(!cancelado.load(Ordering::Relaxed), Cancelado);
+                    let mut atual = andamento.lock().unwrap_or_else(|e| e.into_inner());
+                    let inicio = match *atual {
+                        Some((a, inicio)) if a.etapa == novo.etapa => inicio,
+                        _ => Instant::now(),
+                    };
+                    *atual = Some((novo, inicio));
+                    Ok(())
+                };
+                trabalho(&c, &caminhos, &arquivo, &avisar)
+            },
             move |p, ajuda| {
                 p.pagina.set(None);
                 let dialogo = dialogo(Some(titulo), Some(&ajuda));
@@ -577,11 +623,26 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .margin_end(16)
         .build();
     rodape.append(&estado);
+    let cancelar = gtk::Button::builder()
+        .label("Cancelar")
+        .visible(false)
+        .build();
     rodape.append(&energia);
+    rodape.append(&cancelar);
 
     let conteudo = adw::ToolbarView::builder().content(&pilha).build();
     conteudo.add_top_bar(&topo);
-    conteudo.add_bottom_bar(&rodape);
+    let barra = gtk::ProgressBar::builder()
+        .visible(false)
+        .margin_top(12)
+        .margin_start(16)
+        .margin_end(16)
+        .build();
+    barra.update_property(&[gtk::accessible::Property::Label("Andamento")]);
+    let base = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    base.append(&barra);
+    base.append(&rodape);
+    conteudo.add_bottom_bar(&base);
     let avisos = adw::ToastOverlay::new();
     avisos.set_child(Some(&conteudo));
     let janela = adw::ApplicationWindow::builder()
@@ -604,6 +665,10 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         ocupado: Cell::new(false),
         pagina: Cell::new(None),
         tarefa_atual: RefCell::default(),
+        barra,
+        cancelar,
+        cancelado: Arc::default(),
+        andamento: Arc::default(),
         mostrados: RefCell::default(),
     });
     let ao = |f: fn(&P)| {
@@ -620,6 +685,11 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     no_windows.connect_clicked(move |_| f());
     let f = ao(|p| p.executar());
     executar.connect_clicked(move |_| f());
+    let f = ao(|p| {
+        p.cancelado.store(true, Ordering::Relaxed);
+        p.mostrar_andamento();
+    });
+    p.cancelar.connect_clicked(move |_| f());
     let f = ao(|p| p.mudar_energia());
     p.energia.connect_clicked(move |_| f());
     let f = ao(|p| p.procurar_programas());
@@ -703,6 +773,14 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     });
     p.atualizar();
     let fraco = Rc::downgrade(&p);
+    let vivo = fraco.clone();
+    glib::timeout_add_local(Duration::from_millis(500), move || match vivo.upgrade() {
+        Some(p) if p.janela.application().is_some() => {
+            p.mostrar_andamento();
+            glib::ControlFlow::Continue
+        }
+        _ => glib::ControlFlow::Break,
+    });
     glib::timeout_add_seconds_local(3, move || match fraco.upgrade() {
         Some(p) if p.janela.application().is_some() => {
             if p.janela.is_visible() {

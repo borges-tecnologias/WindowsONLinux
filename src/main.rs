@@ -17,7 +17,7 @@ use config::{Caminhos, Config, Host};
 use qemu::Midia;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Programas do Windows como janelas do Ubuntu. Sem comando, abre o app.
 #[derive(Parser)]
@@ -120,12 +120,42 @@ pub fn reparar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     iniciar_com_tela(c, p, Some(&iso))
 }
 
+const DESLIGANDO: backup::Andamento = backup::Andamento {
+    etapa: "Desligando o Windows",
+    feito: 0,
+    total: 0,
+};
+
+/// Mostra o andamento numa linha só do terminal.
+fn andamento_no_terminal() -> impl Fn(backup::Andamento) -> Result<()> {
+    let ultimo = std::cell::Cell::new(("", Instant::now(), Instant::now()));
+    move |a| {
+        let (etapa, inicio, mostrado) = ultimo.get();
+        let inicio = if etapa == a.etapa {
+            inicio
+        } else {
+            Instant::now()
+        };
+        if etapa != a.etapa || mostrado.elapsed().as_millis() > 500 {
+            eprint!("\r\x1b[K{}", a.descrever(inicio.elapsed()));
+            ultimo.set((a.etapa, inicio, Instant::now()));
+        }
+        Ok(())
+    }
+}
+
 /// Desliga o Windows, se preciso, e grava tudo num arquivo.
-pub fn exportar(c: &Config, p: &Caminhos, arquivo: &Path) -> Result<String> {
+pub fn exportar(
+    c: &Config,
+    p: &Caminhos,
+    arquivo: &Path,
+    avisar: backup::Avisar,
+) -> Result<String> {
     if vm::estado(p) == vm::Estado::Ligada {
+        avisar(DESLIGANDO)?;
         vm::desligar(p, Duration::from_secs(120))?;
     }
-    backup::exportar(c, p, arquivo)?;
+    backup::exportar(c, p, arquivo, avisar)?;
     let gb = std::fs::metadata(arquivo)?.len() as f64 / 1e9;
     Ok(format!(
         "Backup gravado e conferido: {} ({gb:.1} GB).\n\nEle contém tudo o que está no seu Windows, sem criptografia. Guarde-o num lugar seguro. O Windows ficou desligado; abra qualquer programa para ligá-lo.",
@@ -133,11 +163,17 @@ pub fn exportar(c: &Config, p: &Caminhos, arquivo: &Path) -> Result<String> {
     ))
 }
 
-pub fn importar(c: &Config, p: &Caminhos, arquivo: &Path) -> Result<String> {
+pub fn importar(
+    c: &Config,
+    p: &Caminhos,
+    arquivo: &Path,
+    avisar: backup::Avisar,
+) -> Result<String> {
     if vm::estado(p) == vm::Estado::Ligada {
+        avisar(DESLIGANDO)?;
         vm::desligar(p, Duration::from_secs(120))?;
     }
-    let (nova, anterior) = backup::importar(c, p, &Host::detectar()?, arquivo)?;
+    let (nova, anterior) = backup::importar(c, p, &Host::detectar()?, arquivo, avisar)?;
     atalhos::aplicar(&nova, p, &config::home()?)?;
     let mut texto = "Windows importado. Abra um programa para testar. Se este computador for outro, salve a senha do Windows em Ajustes, na página Integração.".to_owned();
     if let Some(anterior) = anterior {
@@ -235,12 +271,14 @@ fn executar(cli: Cli) -> Result<()> {
         }
         Comando::Exportar { arquivo } => {
             anyhow::ensure!(!arquivo.exists(), "{} já existe", arquivo.display());
-            println!("Exportando o Windows. Pode levar vários minutos...");
-            println!("{}", exportar(&c, &p, &arquivo)?);
+            let texto = exportar(&c, &p, &arquivo, &andamento_no_terminal());
+            eprintln!();
+            println!("{}", texto?);
         }
         Comando::Importar { arquivo } => {
-            println!("Importando o Windows. Pode levar vários minutos...");
-            println!("{}", importar(&c, &p, &arquivo)?);
+            let texto = importar(&c, &p, &arquivo, &andamento_no_terminal());
+            eprintln!();
+            println!("{}", texto?);
         }
         Comando::Reparar { iso } => {
             reparar(&c, &p, &iso)?;

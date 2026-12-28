@@ -14,7 +14,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Instalar
 
-    sudo apt install ./windows_0.5.0_amd64.deb
+    sudo apt install ./windows_0.6.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -99,7 +99,7 @@ documentos, os snapshots e a ativação. **Importar Windows (backup)…** restau
     windows exportar "/media/disco/Windows.tar.zst"
     windows importar "/media/disco/Windows.tar.zst"
 
-- O Windows é desligado antes.
+- O Windows é desligado antes. **Cancelar** interrompe a qualquer momento sem mudar o Windows atual.
 - O arquivo não é criptografado e contém as chaves do TPM: guarde-o num lugar seguro.
 - A importação guarda o Windows atual em `~/.local/share/janela.anterior-<número>`. Apague essa pasta só
   depois de conferir o importado. Para voltar a ele, desligue o Windows, troque os nomes das pastas e copie
