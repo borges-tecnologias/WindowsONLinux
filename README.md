@@ -7,11 +7,17 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 # Prints
 
-<img width="1732" height="1008" alt="Captura de tela de 2026-12-28 03-36-37" src="https://github.com/user-attachments/assets/5ed635a5-7195-4e34-82ad-513c6012cf70" />
+<img width="1805" height="1015" alt="image" src="https://github.com/user-attachments/assets/f25b6cbe-8f5f-467b-a73e-ab139f1b0d94" />
 
-<img width="3440" height="1440" alt="Captura de tela de 2026-12-28 03-38-44" src="https://github.com/user-attachments/assets/cb56a8d9-f37a-414d-8716-d446fe4925ec" />
+<img width="3440" height="1440" alt="image" src="https://github.com/user-attachments/assets/a8ff6a7c-9e8b-486b-8476-19b035e8ecfa" />
 
-<img width="3440" height="1440" alt="Captura de tela de 2026-12-28 03-38-58" src="https://github.com/user-attachments/assets/0b305b81-958c-4c18-adc9-f0a61dad93d3" />
+<img width="745" height="499" alt="image" src="https://github.com/user-attachments/assets/c342be92-ad02-4204-a0ee-186bfaeb2b7e" />
+
+<img width="745" height="499" alt="image" src="https://github.com/user-attachments/assets/f2e3e465-5751-4f7c-962f-f353179aac34" />
+
+<img width="745" height="499" alt="image" src="https://github.com/user-attachments/assets/0d79d526-eeb7-4fd8-ad8b-b968e572a179" />
+
+<img width="3440" height="1205" alt="image" src="https://github.com/user-attachments/assets/0527521d-74f4-48a0-9689-055044988d5c" />
 
 
 ## Requisitos
