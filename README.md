@@ -14,7 +14,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Instalar
 
-    sudo apt install ./windows_0.4.1_amd64.deb
+    sudo apt install ./windows_0.4.2_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 

@@ -39,6 +39,9 @@ fn css(tema: Tema) -> String {
         }}
         label, image, entry, text, spinbutton, modelbutton {{ color: inherit; }}
         headerbar button:not(.minimize):not(.maximize):not(.close) {{ color: {texto}; }}
+        button.pill {{ padding: 8px 24px; }}
+        button.pill:not(.suggested-action) {{ background: {botao}; color: {texto}; }}
+        button.pill:not(.suggested-action):hover {{ background: {borda}; }}
         spinbutton button {{ background: {botao}; color: {texto}; }}
         switch:not(:checked) {{ background: {borda}; }}
         button.text-button:not(.suggested-action):not(.destructive-action) {{

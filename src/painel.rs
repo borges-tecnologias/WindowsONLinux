@@ -24,6 +24,7 @@ struct Painel {
     estado: gtk::Label,
     energia: gtk::Button,
     ocupado: Cell<bool>,
+    reparando: Cell<bool>,
     mostrados: RefCell<Vec<atalhos::Atalho>>,
 }
 
@@ -95,6 +96,7 @@ impl Painel {
         self.pilha
             .set_visible_child_name(match (instalada, lista.is_empty()) {
                 (false, _) => "instalar",
+                _ if self.reparando.get() => "reparar",
                 (true, true) => "vazia",
                 _ => "programas",
             });
@@ -308,27 +310,18 @@ impl Painel {
         );
     }
 
+    fn mostrar_reparo(&self, mostrar: bool) {
+        self.reparando.set(mostrar);
+        self.atualizar();
+    }
+
     fn reparar(self: &Rc<Self>) {
-        let dialogo = dialogo(
-            Some("Reparar o Windows?"),
-            Some(
-                "O reparo reinstala o Windows e mantém seus programas e documentos. Use uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, crie um snapshot em Ajustes, na página Disco.",
-            ),
+        self.com_iso(
+            "Reiniciando o Windows com a ISO…",
+            crate::reparar,
+            "Reparo do Windows",
+            crate::AJUDA_REPARO,
         );
-        dialogo.add_responses(&[("nao", "Cancelar"), ("sim", "Escolher ISO…")]);
-        dialogo.set_response_appearance("sim", adw::ResponseAppearance::Suggested);
-        dialogo.set_default_response(Some("nao"));
-        dialogo.set_close_response("nao");
-        let p = self.clone();
-        dialogo.connect_response(Some("sim"), move |_, _| {
-            p.com_iso(
-                "Reiniciando o Windows com a ISO…",
-                crate::reparar,
-                "Reparo do Windows",
-                crate::AJUDA_REPARO,
-            );
-        });
-        dialogo.present(Some(&self.janela));
     }
 
     /// Pede a ISO, faz o trabalho e mostra o que fazer na janela do Windows.
@@ -359,6 +352,7 @@ impl Painel {
                         texto,
                         move |c, caminhos| trabalho(&c, &caminhos, &iso),
                         move |p, ()| {
+                            p.reparando.set(false);
                             let dialogo = dialogo(Some(titulo), Some(ajuda));
                             dialogo.add_response("ok", "Entendi");
                             dialogo.present(Some(&p.janela));
@@ -446,7 +440,26 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         "Escolha a ISO do Windows 11 Pro. São necessários 80 GB livres e uma licença sua.",
         "Escolher ISO…",
     );
+    let (reparo, reparar) = pagina_vazia(
+        ID,
+        "Repare o Windows",
+        "Reinstala o Windows e mantém seus programas e documentos. Escolha uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, crie um snapshot em Ajustes, na página Disco.",
+        "Escolher ISO…",
+    );
+    let voltar = gtk::Button::builder()
+        .label("Voltar")
+        .halign(gtk::Align::Center)
+        .css_classes(["pill"])
+        .build();
+    let botoes = gtk::Box::builder()
+        .spacing(12)
+        .halign(gtk::Align::Center)
+        .build();
+    reparo.set_child(Some(&botoes));
+    botoes.append(&voltar);
+    botoes.append(&reparar);
     let pilha = gtk::Stack::new();
+    pilha.add_named(&reparo, Some("reparar"));
     pilha.add_named(&rolagem, Some("programas"));
     pilha.add_named(&vazia, Some("vazia"));
     pilha.add_named(&sem_vm, Some("instalar"));
@@ -524,6 +537,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         estado,
         energia,
         ocupado: Cell::new(false),
+        reparando: Cell::new(false),
         mostrados: RefCell::default(),
     });
     let ao = |f: fn(&P)| {
@@ -544,13 +558,17 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     p.energia.connect_clicked(move |_| f());
     let f = ao(|p| p.procurar_programas());
     procurar.connect_clicked(move |_| f());
+    let f = ao(|p| p.reparar());
+    reparar.connect_clicked(move |_| f());
+    let f = ao(|p| p.mostrar_reparo(false));
+    voltar.connect_clicked(move |_| f());
     let f = ao(|p| p.instalar());
     instalar.connect_clicked(move |_| f());
     for (nome, f) in [
         ("procurar", ao(|p| p.procurar_programas())),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
         ("instalar", ao(|p| p.instalar())),
-        ("reparar", ao(|p| p.reparar())),
+        ("reparar", ao(|p| p.mostrar_reparo(true))),
     ] {
         let acao = gio::SimpleAction::new(nome, None);
         acao.connect_activate(move |_, _| f());

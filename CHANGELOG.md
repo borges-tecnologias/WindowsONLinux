@@ -5,6 +5,12 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.4.2 - 2026-12-28
+
+### Mudado
+
+- **Reparar Windows…** agora abre uma página inteira, igual à de instalação, em vez de um aviso pequeno.
+
 ## 0.4.1 - 2026-12-28
 
 ### Corrigido
