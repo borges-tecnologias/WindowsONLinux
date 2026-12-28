@@ -5,6 +5,13 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.7.1 - 2026-12-28
+
+### Corrigido
+
+- O botão **Baixar** dos drivers VirtIO abria um site que podia bloquear o download. Agora usa uma cópia da
+  ISO oficial.
+
 ## 0.7.0 - 2026-12-28
 
 ### Adicionado

@@ -232,8 +232,8 @@ fn itens(texto: &str) -> Vec<String> {
     texto.split_whitespace().map(str::to_owned).collect()
 }
 
-const ISO_DRIVERS: &str =
-    "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso";
+// Cópia da ISO oficial: o site do Fedora mostra uma verificação contra robôs e pode bloquear o download.
+const ISO_DRIVERS: &str = "https://www.israelborges.com.br/downloads/iso/virtio-win.iso";
 
 fn descrever_iso(iso: Option<&Path>) -> String {
     match iso {

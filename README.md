@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.7.0_amd64.deb
+    sudo apt install ./windows_0.7.1_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -62,6 +62,11 @@ abertos no Ubuntu já seguem o seu monitor.
 3. No menu do app, abra **Mostrar a área de trabalho**.
 4. No Windows, abra a unidade `virtio-win`, execute `virtio-win-guest-tools` e reinicie.
 5. Mude a resolução em **Configurações → Sistema → Tela**.
+
+**Baixar** usa uma cópia da ISO 0.1.302 do
+[Fedora](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/). Para conferir,
+`sha256sum virtio-win.iso` deve mostrar
+`303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d`.
 
 Se a tela ficar preta, desligue o Windows e a opção **Resolução ajustável (VirtIO)**.
 
