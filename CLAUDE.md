@@ -70,6 +70,8 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 | Diálogo pisca sem parar | `AdwAlertDialog` com texto longo; crie sempre com `ajustes::dialogo` |
 | Terminal preto ao rodar PowerShell | o Windows Terminal ignora `-WindowStyle Hidden`; use `conhost.exe --headless` |
 | Programa abre de novo após o pedido de administrador | o FreeRDP repete o `/app`; use `rdp::abrir_uma_vez` |
+| Janelas pretas após o pedido de administrador | o FreeRDP não as redesenha; `abrir_janela` reconecta |
+| Porta aberta e estado `suspended` no QMP | o Windows suspendeu; `system_wakeup` no QMP o acorda |
 | Acentos quebrados no PowerShell | o script precisa ser gravado com BOM |
 
 Para diagnosticar: `WLOG_LEVEL=INFO windows abrir notepad.exe`. Para ver a tela da VM sem interferir, use

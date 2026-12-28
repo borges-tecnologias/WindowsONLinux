@@ -5,6 +5,15 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.9.1 - 2026-12-28
+
+### Corrigido
+
+- As janelas ficavam pretas depois de um pedido de administrador. O app agora reconecta sozinho.
+- **Executar (Win+R)** abria com textos errados, como "RunDLL".
+- O Windows podia suspender por falta de uso, e nenhum programa abria mais. Vale depois de desligar e ligar o
+  Windows uma vez.
+
 ## 0.9.0 - 2026-12-28
 
 ### Adicionado

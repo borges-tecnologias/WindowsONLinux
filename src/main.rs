@@ -13,6 +13,7 @@ mod tema;
 mod vm;
 
 use anyhow::{Context, Result, ensure};
+use atalhos::Modo;
 use clap::{Parser, Subcommand};
 use config::{Caminhos, Config, Host};
 use qemu::Midia;
@@ -215,6 +216,7 @@ fn abrir_janela(
     p: &Caminhos,
     cliente: rdp::Cliente,
     comando: std::process::Command,
+    classe: &str,
 ) -> Result<()> {
     let nomes: Vec<_> = atalhos::salvos(p)
         .iter()
@@ -223,7 +225,19 @@ fn abrir_janela(
     let uso = vm::Uso::iniciar(p)?;
     garantir_windows(c, p)?;
     let mut filho = rdp::abrir(cliente, comando)?;
-    let status = dock::acompanhar(&mut filho, &nomes);
+    let status = loop {
+        match dock::acompanhar(&mut filho, &nomes) {
+            Ok(dock::Fim::Fechou(status)) => break Ok(status),
+            Ok(dock::Fim::Reconectar) => {}
+            Err(erro) => break Err(erro),
+        }
+        let _ = filho.kill();
+        filho.wait()?;
+        // Os programas continuam abertos no Windows; a conexão só precisa de algum comando.
+        let nada = "--headless cmd.exe /c exit";
+        let comando = rdp::comando(cliente, c, "conhost.exe", nada, None, classe)?;
+        filho = rdp::abrir(cliente, comando)?;
+    };
     drop(uso);
     vigiar_ociosidade()?;
     rdp::conferir(status?)
@@ -305,13 +319,12 @@ fn executar(cli: Cli) -> Result<()> {
             let atalho = salvos.iter().find(|a| atalhos::id(&a.nome) == programa);
             let script;
             let (alvo, argumentos) = match atalho {
-                // O script também aceita vírgula, que o `/app:` recusa.
-                Some(a)
-                    if a.fixo
-                        .is_some_and(|f| f.admin || a.argumentos.contains(',')) =>
-                {
-                    let admin = a.fixo.is_some_and(|f| f.admin);
-                    script = rdp::abrir_uma_vez(&a.programa, &a.argumentos, admin)?;
+                Some(a) if a.fixo.is_some_and(|f| f.modo == Modo::Admin) => {
+                    script = rdp::abrir_uma_vez(&a.programa, &a.argumentos, true)?;
+                    ("conhost.exe", script.as_str())
+                }
+                Some(a) if a.fixo.is_some_and(|f| f.modo == Modo::WinR) => {
+                    script = rdp::win_r()?;
                     ("conhost.exe", script.as_str())
                 }
                 Some(a) => (a.programa.as_str(), a.argumentos.as_str()),
@@ -319,7 +332,7 @@ fn executar(cli: Cli) -> Result<()> {
             };
             let classe = format!("janela-{}", atalhos::id(&programa));
             let comando = rdp::comando(cliente, &c, alvo, argumentos, arquivo.as_deref(), &classe)?;
-            abrir_janela(&c, &p, cliente, comando)?;
+            abrir_janela(&c, &p, cliente, comando, &classe)?;
         }
         Comando::Executar { alvo, argumentos } => {
             let e = rdp::executar(&c, &alvo, &argumentos)?;
@@ -334,7 +347,7 @@ fn executar(cli: Cli) -> Result<()> {
                 None,
                 "janela-executar",
             )?;
-            abrir_janela(&c, &p, cliente, comando)?;
+            abrir_janela(&c, &p, cliente, comando, "janela-executar")?;
         }
         Comando::Procurar => {
             let cliente = rdp::Cliente::Freerdp;
@@ -346,7 +359,7 @@ fn executar(cli: Cli) -> Result<()> {
                 None,
                 "janela-executar",
             )?;
-            abrir_janela(&c, &p, cliente, comando)?;
+            abrir_janela(&c, &p, cliente, comando, "janela-executar")?;
         }
         Comando::Atalhos => {
             println!("Lendo os programas do Windows...");

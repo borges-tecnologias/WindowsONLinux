@@ -77,11 +77,24 @@ pub fn procurar() -> String {
 
 /// Argumentos do `conhost.exe` para abrir um programa que pode pedir administrador.
 pub fn abrir_uma_vez(programa: &str, argumentos: &str, admin: bool) -> Result<String> {
-    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
-    let codigo = format!("{:x}-{:x}", agora.as_nanos(), std::process::id());
     Ok(powershell(&script_abrir(
-        &codigo, programa, argumentos, admin,
+        &codigo()?,
+        programa,
+        argumentos,
+        admin,
     )))
+}
+
+/// Argumentos do `conhost.exe` para mostrar o Executar do Windows.
+pub fn win_r() -> Result<String> {
+    let script = include_str!("../windows/win_r.ps1");
+    Ok(powershell(&script.replace("CODIGO", &codigo()?)))
+}
+
+/// Diferente a cada abertura: é como o Windows reconhece uma repetição.
+fn codigo() -> Result<String> {
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+    Ok(format!("{:x}-{:x}", agora.as_nanos(), std::process::id()))
 }
 
 fn script_abrir(codigo: &str, programa: &str, argumentos: &str, admin: bool) -> String {

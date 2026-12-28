@@ -25,66 +25,68 @@ pub struct Atalho {
 /// Item do próprio Windows, que o app oferece sem depender da lista do Menu Iniciar.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fixo {
-    pub admin: bool,
+    pub modo: Modo,
     /// Ícone do tema do Ubuntu, até `windows/listar.ps1` trazer o do Windows.
     pub icone: &'static str,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Modo {
+    Direto,
+    Admin,
+    /// A janela Executar, que só abre certo por script.
+    WinR,
+}
+
 /// Os primeiros da lista. Os nomes seguem os títulos das janelas, que o Dock usa para achar o atalho;
 /// `windows/listar.ps1` usa os mesmos.
-const FIXOS: [(&str, &str, &str, bool, &str); 6] = [
+const FIXOS: [(&str, &str, &str, Modo, &str); 6] = [
     (
         "Configurações",
         "explorer.exe",
         "ms-settings:",
-        false,
+        Modo::Direto,
         "preferences-system",
     ),
     (
         "Explorador de Arquivos",
         "explorer.exe",
         "",
-        false,
+        Modo::Direto,
         "system-file-manager",
     ),
     (
         "Este Computador",
         "explorer.exe",
         "shell:MyComputerFolder",
-        false,
+        Modo::Direto,
         "computer",
     ),
     (
         "PowerShell (Admin)",
         "powershell.exe",
         "",
-        true,
+        Modo::Admin,
         "utilities-terminal",
     ),
     (
         "Prompt de Comando (Admin)",
         "cmd.exe",
         "",
-        true,
+        Modo::Admin,
         "utilities-terminal",
     ),
-    (
-        "Executar (Win+R)",
-        "rundll32.exe",
-        "shell32.dll,#61",
-        false,
-        "system-run",
-    ),
+    ("Executar (Win+R)", "", "", Modo::WinR, "system-run"),
 ];
 
 fn fixos() -> Vec<Atalho> {
     FIXOS
-        .map(|(nome, programa, argumentos, admin, icone)| Atalho {
+        .map(|(nome, programa, argumentos, modo, icone)| Atalho {
             nome: nome.into(),
             programa: programa.into(),
             argumentos: argumentos.into(),
             icone: String::new(),
-            fixo: Some(Fixo { admin, icone }),
+            fixo: Some(Fixo { modo, icone }),
         })
         .into()
 }

@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.9.0_amd64.deb
+    sudo apt install ./windows_0.9.1_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -42,7 +42,7 @@ trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a parti
 
 Os primeiros da lista são do próprio Windows: **Configurações**, **Explorador de Arquivos**, **Este Computador**,
 **PowerShell (Admin)**, **Prompt de Comando (Admin)** e **Executar (Win+R)**. Nos dois de administrador, o pedido
-de permissão do Windows ocupa a tela inteira até você responder. Para esconder algum, use **Aplicativos** nos
+de permissão do Windows ocupa a tela inteira até você responder, e as janelas somem por alguns segundos. Para esconder algum, use **Aplicativos** nos
 Ajustes.
 
 O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.

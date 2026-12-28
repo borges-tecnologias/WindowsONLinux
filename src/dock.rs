@@ -56,23 +56,25 @@ impl Dock {
             .value)
     }
 
-    fn corrigir(&self, nomes: &[String]) -> Result<()> {
+    /// Devolve se há uma janela de tela inteira, fora do modo de janelas separadas.
+    fn corrigir(&self, nomes: &[String]) -> Result<bool> {
         let janelas = self
             .x
             .get_property(false, self.raiz, self.lista, AtomEnum::WINDOW, 0, 4096)?
             .reply()?;
+        let mut tela_inteira = false;
         for janela in janelas.value32().into_iter().flatten() {
             // A janela pode fechar durante a leitura.
-            let _ = self.corrigir_janela(janela, nomes);
+            tela_inteira |= self.corrigir_janela(janela, nomes).unwrap_or(false);
         }
         self.x.flush()?;
-        Ok(())
+        Ok(tela_inteira)
     }
 
-    fn corrigir_janela(&self, janela: Window, nomes: &[String]) -> Result<()> {
+    fn corrigir_janela(&self, janela: Window, nomes: &[String]) -> Result<bool> {
         let atual = self.ler(janela, AtomEnum::WM_CLASS.into(), AtomEnum::STRING.into())?;
         if !atual.starts_with(b"RAIL\0janela-") {
-            return Ok(());
+            return Ok(atual.starts_with(b"xfreerdp\0janela-"));
         }
         let titulo = self.ler(janela, self.titulo, self.utf8)?;
         if let Some(nome) = classe(&String::from_utf8_lossy(&titulo), nomes) {
@@ -87,21 +89,46 @@ impl Dock {
                 )?;
             }
         }
-        Ok(())
+        Ok(false)
     }
 }
 
+/// Percebe o fim de um pedido de administrador, que ocupa a tela inteira.
+#[derive(Default)]
+struct Pedido(u32);
+
+impl Pedido {
+    fn terminou(&mut self, tela_inteira: bool) -> bool {
+        if tela_inteira {
+            self.0 += 1;
+            return false;
+        }
+        // Uma vez só pode ser a janela que o FreeRDP mostra de passagem ao conectar.
+        std::mem::take(&mut self.0) >= 2
+    }
+}
+
+pub enum Fim {
+    Fechou(ExitStatus),
+    /// Depois de um pedido de administrador, o FreeRDP deixa as janelas pretas: é preciso reconectar.
+    Reconectar,
+}
+
 /// Espera o cliente RDP fechar, mantendo os ícones certos enquanto isso.
-pub fn acompanhar(filho: &mut Child, nomes: &[String]) -> Result<ExitStatus> {
+pub fn acompanhar(filho: &mut Child, nomes: &[String]) -> Result<Fim> {
     let Ok(dock) = Dock::conectar() else {
-        return Ok(filho.wait()?);
+        return Ok(Fim::Fechou(filho.wait()?));
     };
+    let mut pedido = Pedido::default();
     loop {
         if let Some(status) = filho.try_wait()? {
-            return Ok(status);
+            return Ok(Fim::Fechou(status));
         }
-        if dock.corrigir(nomes).is_err() {
-            return Ok(filho.wait()?);
+        let Ok(tela_inteira) = dock.corrigir(nomes) else {
+            return Ok(Fim::Fechou(filho.wait()?));
+        };
+        if pedido.terminou(tela_inteira) {
+            return Ok(Fim::Reconectar);
         }
         sleep(Duration::from_millis(500));
     }
@@ -110,6 +137,14 @@ pub fn acompanhar(filho: &mut Child, nomes: &[String]) -> Result<ExitStatus> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn reconecta_uma_vez_quando_o_pedido_termina() {
+        let mut p = Pedido::default();
+        let visto = [false, true, false, true, true, true, false, false];
+        let fim = visto.map(|tela| p.terminou(tela));
+        assert_eq!(fim, [false, false, false, false, false, false, true, false]);
+    }
 
     #[test]
     fn titulo_indica_o_atalho() {

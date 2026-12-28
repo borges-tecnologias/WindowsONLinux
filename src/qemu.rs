@@ -37,6 +37,8 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
 
     opt!("-name", "Windows");
     opt!("-machine", "q35,accel=kvm,smm=on");
+    // Suspenso por falta de uso, o Windows não aceitaria mais conexões.
+    opt!("-global", "ICH9-LPC.disable_s3=1");
     opt!(
         "-cpu",
         "host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time"
@@ -230,5 +232,6 @@ mod testes {
     fn sem_tela_roda_em_segundo_plano() {
         let l = linha(&cfg());
         assert!(l.contains("-display none") && l.contains("-daemonize"));
+        assert!(l.contains("ICH9-LPC.disable_s3=1"));
     }
 }

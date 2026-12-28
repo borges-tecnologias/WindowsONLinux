@@ -67,7 +67,11 @@ escolhido ali. O caminho nunca passa pelo Ubuntu.
 **Pedido de administrador.** Durante o pedido, o Windows sai do modo de janelas separadas; na volta, o FreeRDP
 executa de novo o programa da conexão. Sem cuidado, cada resposta gera outro pedido. `windows/abrir.ps1` recebe
 um código por abertura e ignora as repetições. Vale para os atalhos de administrador e para `windows executar`;
-os programas da lista abrem direto, porque o PowerShell atrasaria a abertura.
+os programas da lista abrem direto, porque o PowerShell atrasaria a abertura. O FreeRDP também deixa as janelas
+pretas na volta: `dock.rs` percebe o fim da tela inteira, e `abrir_janela` reconecta com um comando vazio.
+
+**Suspensão.** Com o driver VirtIO, o Windows passa a suspender por falta de uso e deixa de aceitar conexões. A VM
+liga com `disable_s3`.
 
 **Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de
 versão maior e com `digest`. O SHA-256 detecta download corrompido, mas a confiança é a da conta do GitHub: quem
