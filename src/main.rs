@@ -1,5 +1,6 @@
 mod atalhos;
 mod config;
+mod dock;
 mod preparo;
 mod qemu;
 mod rdp;
@@ -130,15 +131,18 @@ fn executar(cli: Cli) -> Result<()> {
             }
         }
         Comando::Abrir { cliente, programa } => {
-            let atalho = atalhos::procurar(&p, &programa);
-            let (alvo, argumentos) = match &atalho {
+            let salvos = atalhos::salvos(&p);
+            let nomes: Vec<_> = salvos.iter().map(|a| atalhos::id(&a.nome)).collect();
+            let atalho = salvos.iter().find(|a| atalhos::id(&a.nome) == programa);
+            let (alvo, argumentos) = match atalho {
                 Some(a) => (a.programa.as_str(), a.argumentos.as_str()),
                 None => (programa.as_str(), ""),
             };
             let classe = format!("janela-{}", atalhos::id(&programa));
             let comando = rdp::comando(cliente, &c, alvo, argumentos, &classe)?;
             garantir_windows(&c, &p)?;
-            rdp::conferir(rdp::abrir(cliente, comando)?.wait()?)?;
+            let mut filho = rdp::abrir(cliente, comando)?;
+            rdp::conferir(dock::acompanhar(&mut filho, &nomes)?)?;
         }
         Comando::Atalhos => {
             garantir_windows(&c, &p)?;

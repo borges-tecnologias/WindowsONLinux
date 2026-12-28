@@ -37,10 +37,11 @@ pub fn id(nome: &str) -> String {
     partes.join("-")
 }
 
-pub fn procurar(p: &Caminhos, procurado: &str) -> Option<Atalho> {
-    let texto = fs::read_to_string(p.dados.join("atalhos.json")).ok()?;
-    let lista: Vec<Atalho> = serde_json::from_str(&texto).ok()?;
-    lista.into_iter().find(|a| id(&a.nome) == procurado)
+pub fn salvos(p: &Caminhos) -> Vec<Atalho> {
+    fs::read_to_string(p.dados.join("atalhos.json"))
+        .ok()
+        .and_then(|texto| serde_json::from_str(&texto).ok())
+        .unwrap_or_default()
 }
 
 /// Pede a lista ao Windows e devolve os programas; os ícones ficam em `troca`.
@@ -238,7 +239,7 @@ mod testes {
         let word = fs::read_to_string(menu.join("janela-word.desktop")).unwrap();
         assert!(word.contains("Exec=\"/bin/janela\" abrir word\n"));
         assert!(word.contains("StartupWMClass=janela-word\n") && word.contains("icones/word.png"));
-        assert_eq!(procurar(&p, "word"), Some(atalho("Word")));
+        assert_eq!(salvos(&p), [atalho("Word")]);
 
         assert!(publicar(&p, vec![], &troca, &menu, exe).is_err());
         assert!(menu.join("janela-word.desktop").exists());

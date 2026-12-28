@@ -49,6 +49,10 @@ pub fn comando(
         }
         Cliente::Freerdp => {
             let mut cmd = Command::new("xfreerdp3");
+            // Para diagnosticar: WLOG_LEVEL=INFO janela abrir ...
+            if std::env::var_os("WLOG_LEVEL").is_none() {
+                cmd.env("WLOG_LEVEL", "FATAL");
+            }
             cmd.arg(format!("/v:{servidor}"))
                 .arg(format!("/u:{}", c.usuario))
                 .arg(if argumentos.is_empty() {
