@@ -1,6 +1,6 @@
 //! Operações no disco da VM. Todas exigem a VM desligada, e nenhuma apaga o disco.
 use crate::config::{Caminhos, Config};
-use crate::vm::{Estado, estado};
+use crate::vm;
 use anyhow::{Context, Result, bail, ensure};
 use std::fs::{self, File};
 use std::os::unix::fs::MetadataExt;
@@ -21,13 +21,8 @@ fn qemu_img(args: &[&str], disco: &Path) -> Result<Vec<u8>> {
     Ok(saida.stdout)
 }
 
-fn exigir_desligada(p: &Caminhos) -> Result<()> {
-    ensure!(estado(p) == Estado::Desligada, "desligue o Windows antes");
-    Ok(())
-}
-
 pub fn aumentar(c: &Config, p: &Caminhos, gb: u32) -> Result<()> {
-    exigir_desligada(p)?;
+    let _reserva = vm::reservar(p)?;
     ensure!(gb > c.disco_gb, "o disco só pode crescer");
     let status = Command::new("qemu-img")
         .args(["resize", "-q", "-f", "qcow2"])
@@ -59,7 +54,7 @@ pub enum Acao {
 }
 
 pub fn snapshot(c: &Config, p: &Caminhos, acao: Acao, nome: &str) -> Result<()> {
-    exigir_desligada(p)?;
+    let _reserva = vm::reservar(p)?;
     let existe = snapshots(c)?.iter().any(|s| s == nome);
     let opcao = match acao {
         Acao::Criar if existe => bail!("já existe um snapshot chamado {nome}"),
@@ -74,7 +69,7 @@ pub fn snapshot(c: &Config, p: &Caminhos, acao: Acao, nome: &str) -> Result<()> 
 
 /// Copia o disco para outra pasta e devolve o caminho novo. O original fica onde está.
 pub fn copiar(c: &Config, p: &Caminhos, pasta: &Path) -> Result<PathBuf> {
-    exigir_desligada(p)?;
+    let _reserva = vm::reservar(p)?;
     let novo = pasta.join("windows.qcow2");
     let ocupado = fs::metadata(&c.disco)?.blocks() * 512;
     let livre = crate::preparo::livre_gb(pasta)?;

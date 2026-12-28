@@ -24,11 +24,21 @@ struct Painel {
     estado: gtk::Label,
     energia: gtk::Button,
     ocupado: Cell<bool>,
-    reparando: Cell<bool>,
+    /// Página aberta pelo menu, no lugar dos programas.
+    pagina: Cell<Option<&'static str>>,
+    tarefa_atual: RefCell<String>,
     mostrados: RefCell<Vec<atalhos::Atalho>>,
 }
 
 type P = Rc<Painel>;
+/// Nome, título, texto, botão e o que ele faz.
+type Pagina = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    fn(&P),
+);
 
 impl Painel {
     fn avisar(&self, texto: &str) {
@@ -47,6 +57,7 @@ impl Painel {
             return self.avisar("Espere a operação atual terminar");
         }
         self.avisar(texto);
+        self.tarefa_atual.replace(texto.to_owned());
         self.atualizar();
         let (p, caminhos) = (self.clone(), self.caminhos.clone());
         segundo_plano(
@@ -69,8 +80,9 @@ impl Painel {
         let ligada = vm::estado(&self.caminhos) == vm::Estado::Ligada;
         let c = Config::carregar(&self.caminhos).ok();
         let instalada = c.as_ref().is_some_and(|c| c.disco.is_file());
+        let tarefa = self.tarefa_atual.borrow();
         self.estado.set_text(match (self.ocupado.get(), ligada) {
-            (true, _) => "Aguarde…",
+            (true, _) => &tarefa,
             (_, true) => "Windows ligado",
             _ => "Windows desligado",
         });
@@ -78,7 +90,11 @@ impl Painel {
             .set_label(if ligada { "Desligar" } else { "Ligar" });
         self.energia.set_sensitive(instalada && !self.ocupado.get());
 
-        for (nome, ligada) in [("instalar", !instalada), ("reparar", instalada)] {
+        for (nome, ligada) in [
+            ("instalar", !instalada),
+            ("reparar", instalada),
+            ("exportar", instalada),
+        ] {
             if let Some(acao) = self
                 .janela
                 .lookup_action(nome)
@@ -93,13 +109,13 @@ impl Painel {
             let id = atalhos::id(&a.nome);
             c.as_ref().is_none_or(|c| !c.ocultos.contains(&id))
         });
+        let padrao = match (instalada, lista.is_empty()) {
+            (false, _) => "instalar",
+            (true, true) => "vazia",
+            _ => "programas",
+        };
         self.pilha
-            .set_visible_child_name(match (instalada, lista.is_empty()) {
-                (false, _) => "instalar",
-                _ if self.reparando.get() => "reparar",
-                (true, true) => "vazia",
-                _ => "programas",
-            });
+            .set_visible_child_name(self.pagina.get().unwrap_or(padrao));
         if *self.mostrados.borrow() != lista {
             while let Some(antigo) = self.grade.first_child() {
                 self.grade.remove(&antigo);
@@ -310,8 +326,8 @@ impl Painel {
         );
     }
 
-    fn mostrar_reparo(&self, mostrar: bool) {
-        self.reparando.set(mostrar);
+    fn mostrar_pagina(&self, pagina: Option<&'static str>) {
+        self.pagina.set(pagina);
         self.atualizar();
     }
 
@@ -324,7 +340,6 @@ impl Painel {
         );
     }
 
-    /// Pede a ISO, faz o trabalho e mostra o que fazer na janela do Windows.
     fn com_iso(
         self: &Rc<Self>,
         texto: &'static str,
@@ -332,34 +347,91 @@ impl Painel {
         titulo: &'static str,
         ajuda: &'static str,
     ) {
-        let filtro = gtk::FileFilter::new();
-        filtro.set_name(Some("Imagem de disco (.iso)"));
-        filtro.add_suffix("iso");
         let p = self.clone();
-        gtk::FileDialog::builder()
-            .title("Escolher a ISO do Windows 11")
-            .default_filter(&filtro)
-            .build()
-            .open(
-                Some(&self.janela),
-                gio::Cancellable::NONE,
-                move |resposta| {
-                    // Cancelar também chega aqui como erro.
-                    let Some(iso) = resposta.ok().and_then(|a| a.path()) else {
-                        return;
-                    };
-                    p.tarefa(
-                        texto,
-                        move |c, caminhos| trabalho(&c, &caminhos, &iso),
-                        move |p, ()| {
-                            p.reparando.set(false);
-                            let dialogo = dialogo(Some(titulo), Some(ajuda));
-                            dialogo.add_response("ok", "Entendi");
-                            dialogo.present(Some(&p.janela));
-                        },
-                    );
-                },
-            );
+        seletor(
+            "Escolher a ISO do Windows 11",
+            "Imagem de disco (.iso)",
+            "iso",
+        )
+        .open(
+            Some(&self.janela),
+            gio::Cancellable::NONE,
+            move |resposta| {
+                p.com_arquivo(resposta, texto, titulo, move |c, p, iso| {
+                    trabalho(c, p, iso).map(|()| ajuda.to_owned())
+                });
+            },
+        );
+    }
+
+    fn exportar(self: &Rc<Self>) {
+        let hoje = glib::DateTime::now_local().and_then(|d| d.format("%Y-%m-%d"));
+        let nome = format!("Windows {}.tar.zst", hoje.unwrap_or_default());
+        let escolha = seletor(
+            "Salvar o backup do Windows",
+            "Backup do Windows (.tar.zst)",
+            "tar.zst",
+        );
+        escolha.set_initial_name(Some(&nome));
+        let p = self.clone();
+        escolha.save(
+            Some(&self.janela),
+            gio::Cancellable::NONE,
+            move |resposta| {
+                let texto = "Exportando o Windows… pode levar vários minutos";
+                p.com_arquivo(resposta, texto, "Windows exportado", crate::exportar);
+            },
+        );
+    }
+
+    fn importar(self: &Rc<Self>) {
+        let p = self.clone();
+        seletor(
+            "Escolher o backup do Windows",
+            "Backup do Windows (.tar.zst)",
+            "tar.zst",
+        )
+        .open(
+            Some(&self.janela),
+            gio::Cancellable::NONE,
+            move |resposta| {
+                let texto = "Importando o Windows… pode levar vários minutos";
+                p.com_arquivo(resposta, texto, "Windows importado", crate::importar);
+            },
+        );
+    }
+
+    /// Faz o trabalho com o arquivo escolhido e mostra o texto que ele devolver.
+    fn com_arquivo(
+        self: &Rc<Self>,
+        resposta: Result<gio::File, glib::Error>,
+        texto: &str,
+        titulo: &'static str,
+        trabalho: impl FnOnce(&Config, &Caminhos, &Path) -> Result<String> + Send + 'static,
+    ) {
+        // Cancelar também chega aqui como erro.
+        let Some(arquivo) = resposta.ok().and_then(|a| a.path()) else {
+            return;
+        };
+        // Os Ajustes abertos mostrariam dados do Windows anterior.
+        if let Some(ajustes) = self
+            .janela
+            .application()
+            .and_downcast::<adw::Application>()
+            .and_then(|app| achar_janela(&app, ajustes::TITULO))
+        {
+            ajustes.close();
+        }
+        self.tarefa(
+            texto,
+            move |c, caminhos| trabalho(&c, &caminhos, &arquivo),
+            move |p, ajuda| {
+                p.pagina.set(None);
+                let dialogo = dialogo(Some(titulo), Some(&ajuda));
+                dialogo.add_response("ok", "Entendi");
+                dialogo.present(Some(&p.janela));
+            },
+        );
     }
 
     fn abrir_ajustes(&self) {
@@ -377,6 +449,16 @@ fn mostrar_tema(botao: &gtk::Button, atual: Tema) {
     };
     botao.set_icon_name(icone);
     botao.set_tooltip_text(Some(texto));
+}
+
+fn seletor(titulo: &str, tipo: &str, extensao: &str) -> gtk::FileDialog {
+    let filtro = gtk::FileFilter::new();
+    filtro.set_name(Some(tipo));
+    filtro.add_suffix(extensao);
+    gtk::FileDialog::builder()
+        .title(titulo)
+        .default_filter(&filtro)
+        .build()
 }
 
 /// Outro processo, para o programa continuar aberto se esta janela fechar.
@@ -440,26 +522,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         "Escolha a ISO do Windows 11 Pro. São necessários 80 GB livres e uma licença sua.",
         "Escolher ISO…",
     );
-    let (reparo, reparar) = pagina_vazia(
-        ID,
-        "Repare o Windows",
-        "Reinstala o Windows e mantém seus programas e documentos. Escolha uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, crie um snapshot em Ajustes, na página Disco.",
-        "Escolher ISO…",
-    );
-    let voltar = gtk::Button::builder()
-        .label("Voltar")
-        .halign(gtk::Align::Center)
-        .css_classes(["pill"])
-        .build();
-    let botoes = gtk::Box::builder()
-        .spacing(12)
-        .halign(gtk::Align::Center)
-        .build();
-    reparo.set_child(Some(&botoes));
-    botoes.append(&voltar);
-    botoes.append(&reparar);
     let pilha = gtk::Stack::new();
-    pilha.add_named(&reparo, Some("reparar"));
     pilha.add_named(&rolagem, Some("programas"));
     pilha.add_named(&vazia, Some("vazia"));
     pilha.add_named(&sem_vm, Some("instalar"));
@@ -474,6 +537,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     for (rotulo, acao) in [
         ("Instalar Windows…", "win.instalar"),
         ("Reparar Windows…", "win.reparar"),
+        ("Exportar Windows (backup)…", "win.exportar"),
+        ("Importar Windows (backup)…", "win.importar"),
     ] {
         let item = gio::MenuItem::new(Some(rotulo), Some(acao));
         item.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
@@ -537,7 +602,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         estado,
         energia,
         ocupado: Cell::new(false),
-        reparando: Cell::new(false),
+        pagina: Cell::new(None),
+        tarefa_atual: RefCell::default(),
         mostrados: RefCell::default(),
     });
     let ao = |f: fn(&P)| {
@@ -558,17 +624,58 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     p.energia.connect_clicked(move |_| f());
     let f = ao(|p| p.procurar_programas());
     procurar.connect_clicked(move |_| f());
-    let f = ao(|p| p.reparar());
-    reparar.connect_clicked(move |_| f());
-    let f = ao(|p| p.mostrar_reparo(false));
-    voltar.connect_clicked(move |_| f());
+    let paginas: [Pagina; 3] = [
+        (
+            "reparar",
+            "Repare o Windows",
+            "Reinstala o Windows e mantém seus programas e documentos. Escolha uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, exporte o Windows antes.",
+            "Escolher ISO…",
+            |p| p.reparar(),
+        ),
+        (
+            "exportar",
+            "Exporte o Windows",
+            "Faz um backup completo num arquivo só: Windows, programas, documentos e ativação. Prefira um disco externo.\n\nO Windows será desligado: salve antes os documentos abertos. Qualquer pessoa com o arquivo consegue ler o que há nele.",
+            "Escolher onde salvar…",
+            |p| p.exportar(),
+        ),
+        (
+            "importar",
+            "Importe o Windows",
+            "Restaura um backup feito em Exportar Windows. O Windows atual, se houver, é guardado numa pasta ao lado e não é apagado.\n\nO Windows será desligado: salve antes os documentos abertos. Só importe backups feitos por você.",
+            "Escolher backup…",
+            |p| p.importar(),
+        ),
+    ];
+    for (nome, titulo, texto, rotulo, f) in paginas {
+        let (pagina, confirmar) = pagina_vazia(ID, titulo, texto, rotulo);
+        let voltar = gtk::Button::builder()
+            .label("Voltar")
+            .halign(gtk::Align::Center)
+            .css_classes(["pill"])
+            .build();
+        let botoes = gtk::Box::builder()
+            .spacing(12)
+            .halign(gtk::Align::Center)
+            .build();
+        pagina.set_child(Some(&botoes));
+        botoes.append(&voltar);
+        botoes.append(&confirmar);
+        p.pilha.add_named(&pagina, Some(nome));
+        let f = ao(f);
+        confirmar.connect_clicked(move |_| f());
+        let f = ao(|p| p.mostrar_pagina(None));
+        voltar.connect_clicked(move |_| f());
+    }
     let f = ao(|p| p.instalar());
     instalar.connect_clicked(move |_| f());
     for (nome, f) in [
         ("procurar", ao(|p| p.procurar_programas())),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
         ("instalar", ao(|p| p.instalar())),
-        ("reparar", ao(|p| p.mostrar_reparo(true))),
+        ("reparar", ao(|p| p.mostrar_pagina(Some("reparar")))),
+        ("exportar", ao(|p| p.mostrar_pagina(Some("exportar")))),
+        ("importar", ao(|p| p.mostrar_pagina(Some("importar")))),
     ] {
         let acao = gio::SimpleAction::new(nome, None);
         acao.connect_activate(move |_, _| f());

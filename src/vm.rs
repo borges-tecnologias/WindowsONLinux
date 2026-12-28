@@ -31,8 +31,36 @@ pub fn estado(p: &Caminhos) -> Estado {
     }
 }
 
+fn trava_do_disco(p: &Caminhos) -> Result<File> {
+    pasta_privada(&p.runtime)?;
+    let caminho = p.runtime.join("disco.lock");
+    Ok(File::options().create(true).append(true).open(caminho)?)
+}
+
+/// Garante a VM desligada enquanto o retorno existir: `iniciar` recusa até ele ser descartado.
+pub fn reservar(p: &Caminhos) -> Result<Reserva> {
+    let trava = trava_do_disco(p)?;
+    ensure!(trava.try_lock().is_ok(), "{EM_ANDAMENTO}");
+    let reserva = Reserva(trava);
+    ensure!(estado(p) == Estado::Desligada, "desligue o Windows antes");
+    Ok(reserva)
+}
+
+pub struct Reserva(File);
+
+impl Drop for Reserva {
+    /// Fechar não basta: um processo que esteja sendo criado agora tem uma cópia do arquivo aberto.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+const EM_ANDAMENTO: &str = "há uma operação em andamento no disco do Windows; espere ela terminar";
+
 pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()> {
     c.validar(&Host::detectar()?)?;
+    let trava = trava_do_disco(p)?;
+    ensure!(trava.try_lock_shared().is_ok(), "{EM_ANDAMENTO}");
     ensure!(estado(p) == Estado::Desligada, "a VM já está ligada");
     ensure!(
         c.disco.is_file(),

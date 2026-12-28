@@ -1,5 +1,6 @@
 mod ajustes;
 mod atalhos;
+mod backup;
 mod config;
 mod disco;
 mod dock;
@@ -30,6 +31,10 @@ struct Cli {
 enum Comando {
     /// Cria a VM e abre o instalador do Windows
     Instalar { iso: PathBuf },
+    /// Faz backup do Windows inteiro num arquivo
+    Exportar { arquivo: PathBuf },
+    /// Restaura um backup; o Windows atual é guardado, não apagado
+    Importar { arquivo: PathBuf },
     /// Reinicia o Windows com a ISO conectada, para reparar sem perder programas
     Reparar { iso: PathBuf },
     /// Liga a VM
@@ -115,6 +120,35 @@ pub fn reparar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     iniciar_com_tela(c, p, Some(&iso))
 }
 
+/// Desliga o Windows, se preciso, e grava tudo num arquivo.
+pub fn exportar(c: &Config, p: &Caminhos, arquivo: &Path) -> Result<String> {
+    if vm::estado(p) == vm::Estado::Ligada {
+        vm::desligar(p, Duration::from_secs(120))?;
+    }
+    backup::exportar(c, p, arquivo)?;
+    let gb = std::fs::metadata(arquivo)?.len() as f64 / 1e9;
+    Ok(format!(
+        "Backup gravado e conferido: {} ({gb:.1} GB).\n\nEle contém tudo o que está no seu Windows, sem criptografia. Guarde-o num lugar seguro. O Windows ficou desligado; abra qualquer programa para ligá-lo.",
+        arquivo.display()
+    ))
+}
+
+pub fn importar(c: &Config, p: &Caminhos, arquivo: &Path) -> Result<String> {
+    if vm::estado(p) == vm::Estado::Ligada {
+        vm::desligar(p, Duration::from_secs(120))?;
+    }
+    let (nova, anterior) = backup::importar(c, p, &Host::detectar()?, arquivo)?;
+    atalhos::aplicar(&nova, p, &config::home()?)?;
+    let mut texto = "Windows importado. Abra um programa para testar. Se este computador for outro, salve a senha do Windows em Ajustes, na página Integração.".to_owned();
+    if let Some(anterior) = anterior {
+        texto += &format!(
+            "\n\nO Windows que estava aqui foi guardado em {}. Quando o importado estiver funcionando, apague essa pasta para liberar espaço.",
+            anterior.display()
+        );
+    }
+    Ok(texto)
+}
+
 /// Mostra a área de trabalho, com a ISO de preparação conectada.
 pub fn iniciar_com_tela(c: &Config, p: &Caminhos, iso: Option<&Path>) -> Result<()> {
     let preparo = preparo::criar_iso_preparo(p)?;
@@ -198,6 +232,15 @@ fn executar(cli: Cli) -> Result<()> {
         Comando::Instalar { iso } => {
             instalar(&c, &p, &iso)?;
             println!("{AJUDA_INSTALACAO}");
+        }
+        Comando::Exportar { arquivo } => {
+            anyhow::ensure!(!arquivo.exists(), "{} já existe", arquivo.display());
+            println!("Exportando o Windows. Pode levar vários minutos...");
+            println!("{}", exportar(&c, &p, &arquivo)?);
+        }
+        Comando::Importar { arquivo } => {
+            println!("Importando o Windows. Pode levar vários minutos...");
+            println!("{}", importar(&c, &p, &arquivo)?);
         }
         Comando::Reparar { iso } => {
             reparar(&c, &p, &iso)?;

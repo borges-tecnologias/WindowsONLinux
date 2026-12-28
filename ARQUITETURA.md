@@ -27,6 +27,7 @@ atalho .desktop ─► windows abrir word doc.docx
 | `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
 | `src/disco.rs` | aumentar, copiar e snapshots |
 | `src/painel.rs` | app Windows: programas, estado, instalação e acesso aos Ajustes |
+| `src/backup.rs` | exporta e importa a VM inteira num `.tar.zst` |
 | `src/tema.rs` | cores preta e branca, acima do tema do GNOME |
 | `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `windows ajustes` |
 | `dados/` | ícone e `.desktop` do app |
@@ -61,6 +62,11 @@ período e ela não estiver com `--tela`.
 
 **Procurar.** `windows/procurar.ps1` abre, pelo PowerShell, a janela "Abrir" do próprio Windows e inicia o arquivo
 escolhido ali. O caminho nunca passa pelo Ubuntu.
+
+**Backup.** Disco, UEFI e TPM só funcionam juntos, por isso vão no mesmo arquivo. A importação extrai numa
+pasta ao lado, recusa links e discos que dependem de outro arquivo, e só então troca as pastas de nome.
+`args_extras` do backup é ignorado, porque são argumentos livres do QEMU. `vm::reservar` impede que a VM
+ligue durante operações no disco.
 
 **Nome.** O app se chama Windows e o comando é `windows`. `janela` ficou como nome interno em pastas, IDs,
 classes e chaveiro: trocá-lo exigiria mover a VM e salvar a senha de novo.

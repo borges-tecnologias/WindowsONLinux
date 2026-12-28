@@ -5,6 +5,18 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.5.0 - 2026-12-28
+
+### Adicionado
+
+- **Exportar Windows (backup)…** e **Importar Windows (backup)…** no menu do app, e os comandos
+  `windows exportar` e `windows importar`. O backup é um arquivo só, conferido no final. A importação guarda
+  o Windows atual em vez de apagá-lo.
+
+### Mudado
+
+- O Windows não liga enquanto uma operação no disco está em andamento.
+
 ## 0.4.2 - 2026-12-28
 
 ### Mudado

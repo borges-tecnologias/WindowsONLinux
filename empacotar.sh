@@ -31,7 +31,7 @@ Maintainer: windows <windows@localhost>
 Installed-Size: $(du -sk "$raiz/usr" | cut -f1)
 Section: utils
 Priority: optional
-Depends: $bibliotecas, libsecret-tools, qemu-system-x86, qemu-system-gui, qemu-utils, swtpm, ovmf, freerdp3-x11, xorriso, xdg-utils, libnotify-bin
+Depends: $bibliotecas, libsecret-tools, qemu-system-x86, qemu-system-gui, qemu-utils, swtpm, ovmf, freerdp3-x11, xorriso, zstd, xdg-utils, libnotify-bin
 Recommends: desktop-file-utils
 Conflicts: janela
 Replaces: janela

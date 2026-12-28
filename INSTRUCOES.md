@@ -47,7 +47,7 @@ Peça uma mudança por vez e diga como você vai saber que funcionou:
 
 Exemplos:
 
-> Crie o comando `windows backup <pasta>`, que copia a VM desligada e confere a cópia no final.
+> Mostre o progresso em GB enquanto o app exporta ou importa o Windows.
 
 > As janelas somem por alguns segundos quando abro outro programa. Estude uma conexão única, como o
 > ARQUITETURA.md sugere, e me apresente um plano antes de escrever código.
@@ -64,15 +64,15 @@ WLOG_LEVEL=INFO windows abrir notepad.exe
 ```bash
 cargo test
 ./empacotar.sh
-sudo apt install ./target/windows_0.4.2_amd64.deb
+sudo apt install ./target/windows_0.5.0_amd64.deb
 windows
 ```
 
-O último comando abre o app e atualiza os atalhos. Troque `0.4.2` pela versão gerada.
+O último comando abre o app e atualiza os atalhos. Troque `0.5.0` pela versão gerada.
 
 Para lançar uma versão nova, peça:
 
-> Prepare a versão 0.5.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
+> Prepare a versão 0.6.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
 
 ## 5. Salvar a senha, testar e criar os atalhos
 

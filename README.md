@@ -14,7 +14,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Instalar
 
-    sudo apt install ./windows_0.4.2_amd64.deb
+    sudo apt install ./windows_0.5.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -66,6 +66,8 @@ Tudo também funciona pelo terminal.
 | `windows` | abre o app |
 | `windows instalar <ISO>` | cria a VM e abre o instalador do Windows |
 | `windows reparar <ISO>` | reinicia com a ISO conectada, para reparar o Windows |
+| `windows exportar <arquivo>` | faz backup do Windows inteiro |
+| `windows importar <arquivo>` | restaura um backup e guarda o Windows atual |
 | `windows iniciar` | liga a VM |
 | `windows iniciar --tela` | liga mostrando a área de trabalho |
 | `windows iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
@@ -89,8 +91,22 @@ pasta compartilhada: Documentos e Downloads, por padrão.
 | `~/.local/share/janela/uefi-vars.fd`, `tpm/` | inicialização e chaves; **não apague** |
 | `~/.config/janela/config.toml` | configuração |
 
-Para fazer backup, desligue o Windows e copie a pasta `~/.local/share/janela` inteira. Se você mudou o
-disco de lugar nos Ajustes, copie-o também. Desinstalar o pacote não apaga a VM.
+### Backup
+
+No menu do app, **Exportar Windows (backup)…** grava num arquivo `.tar.zst` o Windows, os programas, os
+documentos, os snapshots e a ativação. **Importar Windows (backup)…** restaura. Pelo terminal:
+
+    windows exportar "/media/disco/Windows.tar.zst"
+    windows importar "/media/disco/Windows.tar.zst"
+
+- O Windows é desligado antes.
+- O arquivo não é criptografado e contém as chaves do TPM: guarde-o num lugar seguro.
+- A importação guarda o Windows atual em `~/.local/share/janela.anterior-<número>`. Apague essa pasta só
+  depois de conferir o importado. Para voltar a ele, desligue o Windows, troque os nomes das pastas e copie
+  `config-anterior.toml` para `~/.config/janela/config.toml`.
+- CPU, memória, pastas compartilhadas e portas continuam as deste computador. A senha não vai no backup.
+- Em outro computador, o Windows ou o Office podem pedir ativação de novo.
+- Desinstalar o pacote não apaga a VM.
 
 ## Limitações
 
