@@ -1,8 +1,9 @@
 //! Barra flutuante: uso do Windows e controles da máquina, sempre por cima das outras janelas.
 use crate::ajustes::{dialogo, segundo_plano};
+use crate::aparencia::{Aparencia, TAMANHOS, TRANSPARENCIAS};
 use crate::config::{Caminhos, Config, Tema};
 use crate::medidas::{INTERVALO, Medidas, Situacao, grafico, medir, tamanho};
-use crate::painel::{ID, abrir_separado};
+use crate::painel::{ID, abrir_separado, achar_janela};
 use crate::{bandeja, dock, tema, vm};
 use adw::prelude::*;
 use adw::{gdk, glib, gtk};
@@ -13,9 +14,13 @@ use std::time::Duration;
 
 /// Identifica a janela para `dock`.
 const TITULO: &str = "Windows — Barra";
+const AJUSTES: &str = "Ajustes da barra";
+/// Quanto da borda direita, em pixels, serve para puxar.
+const BORDA: f64 = 14.0;
 struct Barra {
     caminhos: Caminhos,
     janela: gtk::ApplicationWindow,
+    corpo: gtk::Box,
     luz: gtk::Box,
     situacao: gtk::Label,
     cpu: gtk::Label,
@@ -31,6 +36,7 @@ struct Barra {
     /// Onde a barra estava ao ser ocultada.
     lugar: Cell<Option<(i32, i32)>>,
     icone_visivel: Rc<Cell<bool>>,
+    aparencia: Cell<Aparencia>,
 }
 
 type B = Rc<Barra>;
@@ -185,6 +191,79 @@ impl Barra {
         self.medir();
     }
 
+    fn vestir(&self, nova: Aparencia) {
+        let nova = nova.dentro_dos_limites();
+        self.aparencia.set(nova);
+        tema::aplicar_na_barra(&nova.css());
+        let escala = nova.escala();
+        self.grafico.set_content_width((110.0 * escala) as i32);
+        self.grafico.set_content_height((24.0 * escala) as i32);
+        self.corpo
+            .set_size_request((nova.largura * escala) as i32, -1);
+    }
+
+    fn guardar(&self) {
+        if let Err(erro) = self.aparencia.get().salvar(&self.caminhos) {
+            std::thread::spawn(move || crate::notificar(&erro));
+        }
+    }
+
+    /// Puxar a borda direita muda a largura.
+    fn permitir_puxar(self: &B) {
+        let na_borda = |b: &Barra, x: f64| {
+            b.aparencia.get().redimensionar && x > f64::from(b.janela.width()) - BORDA
+        };
+        let ponteiro = gtk::EventControllerMotion::new();
+        ponteiro.connect_motion({
+            let b = self.clone();
+            move |_, x, _| {
+                let cursor = na_borda(&b, x).then_some("ew-resize");
+                b.janela.set_cursor_from_name(cursor);
+            }
+        });
+        self.janela.add_controller(ponteiro);
+
+        let puxar = gtk::GestureDrag::new();
+        // Antes dos botões e do arrastar da barra inteira.
+        puxar.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let inicial = Rc::new(Cell::new(0.0));
+        puxar.connect_drag_begin({
+            let (b, inicial) = (self.clone(), inicial.clone());
+            move |gesto, x, _| {
+                let puxando = na_borda(&b, x);
+                gesto.set_state(if puxando {
+                    gtk::EventSequenceState::Claimed
+                } else {
+                    gtk::EventSequenceState::Denied
+                });
+                inicial.set(f64::from(b.janela.width()));
+            }
+        });
+        puxar.connect_drag_update({
+            let b = self.clone();
+            move |_, dx, _| {
+                let mut nova = b.aparencia.get();
+                nova.largura = (inicial.get() + dx) / nova.escala();
+                b.vestir(nova);
+            }
+        });
+        puxar.connect_drag_end({
+            let b = self.clone();
+            move |_, _, _| b.guardar()
+        });
+        self.janela.add_controller(puxar);
+    }
+
+    fn abrir_ajustes(self: &B) {
+        let Some(app) = self.janela.application().and_downcast::<adw::Application>() else {
+            return;
+        };
+        match achar_janela(&app, AJUSTES) {
+            Some(aberta) => aberta.present(),
+            None => janela_de_ajustes(self, &app).present(),
+        }
+    }
+
     /// No alto e no meio do primeiro monitor.
     fn lugar_inicial(&self) -> Option<(i32, i32)> {
         let monitor = gdk::Display::default()?
@@ -226,19 +305,148 @@ fn coluna(titulo: &str, valor: &gtk::Label, medidor: &impl IsA<gtk::Widget>) -> 
     let coluna = gtk::Box::new(gtk::Orientation::Vertical, 6);
     coluna.append(&alto);
     coluna.append(medidor);
+    coluna.set_hexpand(true);
     coluna
 }
 
-fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
-    let corpo = gtk::Box::builder()
-        .spacing(24)
-        .css_classes(["corpo"])
+fn regua(titulo: &str, (menor, maior): (f64, f64), valor: f64) -> (adw::ActionRow, gtk::Scale) {
+    let regua = gtk::Scale::with_range(gtk::Orientation::Horizontal, menor, maior, 1.0);
+    regua.set_value(valor);
+    regua.set_width_request(260);
+    regua.set_valign(gtk::Align::Center);
+    regua.set_draw_value(true);
+    regua.set_value_pos(gtk::PositionType::Right);
+    regua.set_format_value_func(|_, v| format!("{v:.0}%"));
+    regua.update_property(&[gtk::accessible::Property::Label(titulo)]);
+    let linha = adw::ActionRow::builder().title(titulo).build();
+    linha.add_suffix(&regua);
+    (linha, regua)
+}
+
+/// Janela separada: precisa funcionar com a barra oculta.
+fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
+    let atual = b.aparencia.get();
+    let exibir = adw::SwitchRow::builder()
+        .title("Exibir a barra")
+        .subtitle("Desligada, fica só o ícone na barra superior do Ubuntu")
+        .active(b.janela.is_visible())
         .build();
+    let (linha_tamanho, tamanho) = regua("Tamanho", TAMANHOS, atual.tamanho);
+    let (linha_transparencia, transparencia) =
+        regua("Transparência", TRANSPARENCIAS, atual.transparencia);
+    let redimensionar = adw::SwitchRow::builder()
+        .title("Permitir redimensionar")
+        .subtitle("Puxe a borda direita da barra para mudar a largura")
+        .active(atual.redimensionar)
+        .build();
+    let grupo = adw::PreferencesGroup::new();
+    grupo.add(&exibir);
+    grupo.add(&linha_tamanho);
+    grupo.add(&linha_transparencia);
+    grupo.add(&redimensionar);
+    let zerar = gtk::Button::builder()
+        .label("Zerar configuração")
+        .tooltip_text("Volta ao tamanho, à transparência, à largura e ao lugar originais")
+        .build();
+    let do_app = gtk::Button::builder().label("Ajustes do Windows…").build();
+    let botoes = gtk::Box::builder()
+        .spacing(12)
+        .halign(gtk::Align::Center)
+        .build();
+    botoes.append(&zerar);
+    botoes.append(&do_app);
+    let rodape = adw::PreferencesGroup::new();
+    rodape.add(&botoes);
+    let pagina = adw::PreferencesPage::new();
+    pagina.add(&grupo);
+    pagina.add(&rodape);
+    let conteudo = adw::ToolbarView::builder().content(&pagina).build();
+    conteudo.add_top_bar(&adw::HeaderBar::new());
+    let janela = adw::ApplicationWindow::builder()
+        .application(app)
+        .title(AJUSTES)
+        .icon_name(ID)
+        .default_width(620)
+        .default_height(420)
+        .content(&conteudo)
+        .build();
+
+    exibir.connect_active_notify({
+        let b = b.clone();
+        move |exibir| match (exibir.is_active(), b.janela.is_visible()) {
+            (true, false) => b.aparecer(),
+            (false, true) => b.ocultar(),
+            _ => {}
+        }
+    });
+    // A barra também pode ser ocultada pelo botão dela ou pelo ícone.
+    let ouvinte = b.janela.connect_visible_notify({
+        let exibir = exibir.downgrade();
+        move |barra| {
+            if let Some(exibir) = exibir.upgrade() {
+                exibir.set_active(barra.is_visible());
+            }
+        }
+    });
+    let mudar = |f: fn(&mut Aparencia, f64)| {
+        let b = b.clone();
+        move |regua: &gtk::Scale| {
+            let mut nova = b.aparencia.get();
+            f(&mut nova, regua.value());
+            b.vestir(nova);
+        }
+    };
+    tamanho.connect_value_changed(mudar(|a, v| a.tamanho = v));
+    transparencia.connect_value_changed(mudar(|a, v| a.transparencia = v));
+    redimensionar.connect_active_notify({
+        let b = b.clone();
+        move |linha| {
+            let mut nova = b.aparencia.get();
+            nova.redimensionar = linha.is_active();
+            b.vestir(nova);
+        }
+    });
+    zerar.connect_clicked({
+        let b = b.clone();
+        move |_| {
+            let padrao = Aparencia::default();
+            tamanho.set_value(padrao.tamanho);
+            transparencia.set_value(padrao.transparencia);
+            redimensionar.set_active(padrao.redimensionar);
+            // Por último, porque a largura não tem controle nesta janela.
+            b.vestir(padrao);
+            b.guardar();
+            b.lugar.set(None);
+            // Espera a janela assumir a largura nova, que entra na conta do centro.
+            let b = b.clone();
+            glib::timeout_add_local_once(Duration::from_millis(200), move || {
+                let _ = dock::flutuar(TITULO, b.lugar_inicial());
+            });
+        }
+    });
+    do_app.connect_clicked(|_| {
+        if let Err(erro) = abrir_separado(&["ajustes"]) {
+            std::thread::spawn(move || crate::notificar(&erro));
+        }
+    });
+    let (b, ouvinte) = (b.clone(), Cell::new(Some(ouvinte)));
+    janela.connect_close_request(move |_| {
+        b.guardar();
+        if let Some(ouvinte) = ouvinte.take() {
+            b.janela.disconnect(ouvinte);
+        }
+        glib::Propagation::Proceed
+    });
+    janela
+}
+
+fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
+    let corpo = gtk::Box::builder().css_classes(["corpo"]).build();
     let luz = gtk::Box::builder()
         .css_classes(["luz"])
         .valign(gtk::Align::Center)
         .build();
-    let situacao = gtk::Label::builder().xalign(0.0).width_chars(12).build();
+    let situacao = gtk::Label::builder().xalign(0.0).build();
     let nome = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     nome.append(&luz);
     nome.append(&situacao);
@@ -251,9 +459,11 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
             .build()
     };
     let medidas = Rc::new(RefCell::new(Medidas::default()));
-    let (cpu, grafico) = (gtk::Label::new(None), grafico(&medidas, 170, 24));
+    let (cpu, grafico) = (gtk::Label::new(None), grafico(&medidas, 0, 0));
     let ram = (gtk::Label::builder().width_chars(16).build(), nivel());
     let disco = (gtk::Label::builder().width_chars(32).build(), nivel());
+    grafico.set_hexpand(true);
+    grafico.set_overflow(gtk::Overflow::Hidden);
     cpu.add_css_class("numeric");
     let no_centro = gtk::Overlay::builder().child(&grafico).build();
     no_centro.add_overlay(&cpu);
@@ -273,6 +483,7 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
     let reiniciar = botao("view-refresh-symbolic", "Reiniciar");
     let desligar = botao("system-shutdown-symbolic", "Desligar");
     let live = botao("video-display-symbolic", "Modo Live");
+    let ajustes = botao("emblem-system-symbolic", "Ajustes");
     let ocultar = botao("go-up-symbolic", "Ocultar");
     pausar.set_tooltip_text(Some(
         "Congela o Windows; a memória continua ocupada. Abrir um programa continua sozinho",
@@ -283,7 +494,10 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
     live.set_tooltip_text(Some("Mostra a área de trabalho do Windows"));
     ocultar.set_tooltip_text(Some("Deixa só o ícone na barra superior"));
     let botoes = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-    for botao in [&pausar, &hibernar, &reiniciar, &desligar, &live, &ocultar] {
+    ajustes.set_tooltip_text(Some("Tamanho, transparência e largura da barra"));
+    for botao in [
+        &pausar, &hibernar, &reiniciar, &desligar, &live, &ajustes, &ocultar,
+    ] {
         botoes.append(botao);
     }
     corpo.append(&botoes);
@@ -299,6 +513,7 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
     let b = Rc::new(Barra {
         caminhos: caminhos.clone(),
         janela,
+        corpo,
         luz,
         situacao,
         cpu,
@@ -317,7 +532,10 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         ocupada: Cell::default(),
         lugar: Cell::default(),
         icone_visivel: Rc::default(),
+        aparencia: Cell::default(),
     });
+    b.vestir(Aparencia::carregar(caminhos));
+    b.permitir_puxar();
     b.mostrar();
 
     let ao = |botao: &gtk::Button, f: fn(&B)| {
@@ -345,6 +563,7 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         })
     });
     ao(&live, |b| b.live());
+    ao(&ajustes, |b| b.abrir_ajustes());
     ao(&ocultar, |b| b.ocultar());
     b.janela.connect_close_request({
         let b = b.clone();
@@ -352,6 +571,11 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
             b.ocultar();
             glib::Propagation::Stop
         }
+    });
+    // Fechada pelo ícone, a janela de Ajustes não chega a gravar.
+    app.connect_shutdown({
+        let b = b.clone();
+        move |_| b.guardar()
     });
     glib::timeout_add_local(INTERVALO, {
         let b = b.clone();
@@ -364,11 +588,17 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         let (dona, app) = (b.clone(), app.downgrade());
         let escolher = move |item| match (item, app.upgrade()) {
             (0, _) => dona.aparecer(),
-            (1, _) => dona.live(),
+            (1, _) => dona.abrir_ajustes(),
+            (2, _) => dona.live(),
             (_, Some(app)) => app.quit(),
             _ => {}
         };
-        let itens = &["Mostrar a barra", "Ir para o Modo Live", "Fechar a barra"];
+        let itens = &[
+            "Mostrar a barra",
+            "Ajustes",
+            "Ir para o Modo Live",
+            "Fechar a barra",
+        ];
         if let Err(erro) = bandeja::criar(&barramento, itens, escolher, b.icone_visivel.clone()) {
             eprintln!("sem ícone na barra superior: {erro:#}");
         }

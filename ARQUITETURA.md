@@ -108,6 +108,7 @@ classes e chaveiro: trocá-lo exigiria mover a VM e salvar a senha de novo.
 | Caminho | Conteúdo |
 |---|---|
 | `~/.config/janela/config.toml` | configuração |
+| `~/.config/janela/barra.toml` | aparência da barra flutuante; separado porque os Ajustes do app regravam o `config.toml` inteiro |
 | `~/.local/share/janela/` | disco, `uefi-vars.fd`, `tpm/`, `preparo.iso`, `atalhos.json`, `icones/`, `troca/`, `swtpm.log` |
 | `$XDG_RUNTIME_DIR/janela/` | `qmp.sock`, `qemu.pid`, `uso.lock` |
 | `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Executar.desktop`, `br.janela.Janela.desktop` (só sem o pacote) |

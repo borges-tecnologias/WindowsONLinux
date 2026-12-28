@@ -1,4 +1,5 @@
 mod ajustes;
+mod aparencia;
 mod atalhos;
 mod atualizacao;
 mod backup;

@@ -5,6 +5,18 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.14.0 - 2026-12-28
+
+### Adicionado
+
+- Ajustes da barra flutuante, pela engrenagem na barra ou pelo ícone na barra superior: exibir ou não, tamanho,
+  transparência, permitir redimensionar e zerar a configuração.
+- Puxar a borda direita da barra muda a largura dela.
+
+### Corrigido
+
+- O percentual do processador fica no meio do quadro dele, mesmo com o gráfico ainda vazio.
+
 ## 0.13.2 - 2026-12-28
 
 ### Mudado

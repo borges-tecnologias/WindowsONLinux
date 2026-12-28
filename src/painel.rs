@@ -983,7 +983,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     p
 }
 
-fn achar_janela(app: &adw::Application, titulo: &str) -> Option<gtk::Window> {
+pub fn achar_janela(app: &adw::Application, titulo: &str) -> Option<gtk::Window> {
     app.windows()
         .into_iter()
         .find(|j| j.title().is_some_and(|t| t == titulo))

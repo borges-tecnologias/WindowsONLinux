@@ -3,7 +3,7 @@ use crate::config::Tema;
 use adw::{gdk, gtk};
 
 /// fundo, barra, cartão, botão, texto, borda, ligado, topo e base do degradê, desligar
-fn paleta(tema: Tema) -> [&'static str; 10] {
+pub fn paleta(tema: Tema) -> [&'static str; 10] {
     match tema {
         Tema::Preto => [
             "#343438", "#3a3a3f", "#46464c", "#56565d", "#f4f4f5", "#55555c", "#5bd199", "#404046",
@@ -108,39 +108,27 @@ fn css(tema: Tema) -> String {
         }}
         .cartao progressbar progress {{
             min-height: 6px; border-radius: 3px; background: var(--tom);
-        }}
-        window.barra {{ background: transparent; }}
-        .barra .corpo {{
-            padding: 10px 14px 10px 20px; border-radius: 18px;
-            background: alpha({fundo}, 0.82); border: 1px solid alpha({texto}, 0.14);
-        }}
-        .barra label {{ color: {texto}; font-size: 13px; }}
-        .barra .titulo {{ opacity: 0.7; }}
-        .barra .grafico {{ color: {ligado}; }}
-        .barra progressbar trough {{
-            min-height: 4px; border-radius: 2px; background: alpha({texto}, 0.18);
-        }}
-        .barra progressbar progress {{
-            min-height: 4px; border-radius: 2px; background: {ligado};
-        }}
-        .barra .luz {{
-            min-width: 8px; min-height: 8px; border-radius: 4px; background: alpha({texto}, 0.4);
-        }}
-        .barra .luz.ligada {{ background: {ligado}; }}
-        .barra .luz.pausada {{ background: #e5a50a; }}
-        .barra button {{ padding: 6px 8px; border-radius: 10px; color: {texto}; }}
-        .barra button label {{ font-size: 11px; }}"
+        }}"
     )
 }
 
+/// Uma folha de estilo que vale para o app inteiro, acima do tema do GNOME.
+fn folha() -> gtk::CssProvider {
+    let folha = gtk::CssProvider::new();
+    if let Some(tela) = gdk::Display::default() {
+        let prioridade = gtk::STYLE_PROVIDER_PRIORITY_USER + 1;
+        gtk::style_context_add_provider_for_display(&tela, &folha, prioridade);
+    }
+    folha
+}
+
 thread_local! {
-    static CORES: gtk::CssProvider = {
-        let cores = gtk::CssProvider::new();
-        if let Some(tela) = gdk::Display::default() {
-            gtk::style_context_add_provider_for_display(&tela, &cores, gtk::STYLE_PROVIDER_PRIORITY_USER + 1);
-        }
-        cores
-    };
+    static CORES: gtk::CssProvider = folha();
+    static BARRA: gtk::CssProvider = folha();
+}
+
+pub fn aplicar_na_barra(css: &str) {
+    BARRA.with(|barra| barra.load_from_data(css));
 }
 
 pub fn aplicar(tema: Tema) {
