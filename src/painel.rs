@@ -1,5 +1,6 @@
 //! Janela principal: programas, estado do Windows e a engrenagem que leva aos Ajustes.
 use crate::ajustes::{self, dialogo, segundo_plano};
+use crate::aparencia::Aparencia;
 use crate::backup::{Andamento, Avisar, Cancelado};
 use crate::config::{Caminhos, Config, Host, Tema, home};
 use crate::{atalhos, atualizacao, cartoes, rdp, tema, vm};
@@ -992,8 +993,38 @@ pub fn achar_janela(app: &adw::Application, titulo: &str) -> Option<gtk::Window>
 fn mostrar_painel(app: &adw::Application, caminhos: &Caminhos) {
     match achar_janela(app, TITULO) {
         Some(janela) => janela.present(),
-        None => montar(app, caminhos.clone()).janela.present(),
+        None => {
+            let painel = montar(app, caminhos.clone());
+            painel.janela.present();
+            let quer = Aparencia::carregar(caminhos).com_o_app;
+            let instalado = Config::carregar(caminhos).is_ok_and(|c| c.disco.is_file());
+            if quer && instalado && !barra_aberta(app) {
+                painel.abrir_barra();
+            }
+        }
     }
+}
+
+/// Abrir de novo mostraria uma barra que a pessoa ocultou.
+fn barra_aberta(app: &adw::Application) -> bool {
+    let resposta = app.dbus_connection().and_then(|barramento| {
+        barramento
+            .call_sync(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "NameHasOwner",
+                Some(&(format!("{ID}.Barra"),).to_variant()),
+                None,
+                gio::DBusCallFlags::NONE,
+                1000,
+                gio::Cancellable::NONE,
+            )
+            .ok()
+    });
+    resposta
+        .and_then(|r| r.get::<(bool,)>())
+        .is_some_and(|(aberta,)| aberta)
 }
 
 fn mostrar_ajustes(app: &adw::Application, caminhos: &Caminhos) {

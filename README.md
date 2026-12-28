@@ -32,7 +32,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.15.0_amd64.deb
+    sudo apt install ./windows_0.15.1_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -66,7 +66,7 @@ quando você o fecha. O que você abrir dentro dele continua lá para a próxima
 
 Os **cartões** no alto da janela mostram o processador, a memória, o disco e a situação do Windows, em tempo real.
 
-**Barra flutuante**, no menu ⋯, fica por cima das outras janelas e mostra o processador, a memória e o disco do
+**Barra flutuante**, que abre junto com o app e também está no menu ⋯, fica por cima das outras janelas e mostra o processador, a memória e o disco do
 Windows. Arraste-a para onde quiser. **Ocultar** deixa só o ícone na barra superior do Ubuntu; clique nele para trazer
 a barra de volta. A engrenagem **Ajustes**, também no menu desse ícone, muda o tamanho e a transparência, exibe ou oculta
 a barra e zera a configuração. Em **Comportamento**, ela pode sumir quando outra janela ocupa o lugar dela e voltar ao

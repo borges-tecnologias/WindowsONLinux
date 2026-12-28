@@ -448,6 +448,10 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .subtitle("Puxe a borda direita da barra para mudar a largura")
         .active(atual.redimensionar)
         .build();
+    let com_o_app = adw::SwitchRow::builder()
+        .title("Abrir junto com o aplicativo")
+        .active(atual.com_o_app)
+        .build();
     let nomes: Vec<&str> = Modo::TODOS.iter().map(|(_, nome)| *nome).collect();
     let qual = |modo| Modo::TODOS.iter().position(|(m, _)| *m == modo);
     let modo = adw::ComboRow::builder()
@@ -458,6 +462,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
     explicar_modo(&modo, atual.modo);
     let grupo = adw::PreferencesGroup::new();
     grupo.add(&exibir);
+    grupo.add(&com_o_app);
     grupo.add(&modo);
     grupo.add(&linha_tamanho);
     grupo.add(&linha_transparencia);
@@ -485,7 +490,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .title(AJUSTES)
         .icon_name(ID)
         .default_width(620)
-        .default_height(490)
+        .default_height(550)
         .content(&conteudo)
         .build();
 
@@ -524,6 +529,14 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             b.vestir(nova);
         }
     });
+    com_o_app.connect_active_notify({
+        let b = b.clone();
+        move |linha| {
+            let mut nova = b.aparencia.get();
+            nova.com_o_app = linha.is_active();
+            b.vestir(nova);
+        }
+    });
     modo.connect_selected_notify({
         let b = b.clone();
         move |linha| {
@@ -544,6 +557,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             transparencia.set_value(padrao.transparencia);
             redimensionar.set_active(padrao.redimensionar);
             modo.set_selected(0);
+            com_o_app.set_active(padrao.com_o_app);
             // Por último, porque a largura não tem controle nesta janela.
             b.vestir(padrao);
             b.guardar();
