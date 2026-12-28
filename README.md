@@ -1,4 +1,4 @@
-# Windows
+# WindowsONLinux
 
 Programas do Windows em janelas próprias no Ubuntu, com atalho e ícone no menu.
 
