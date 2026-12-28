@@ -14,6 +14,9 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Instalar
 
+Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
+dele, rode:
+
     sudo apt install ./windows_0.6.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
@@ -133,7 +136,7 @@ Exige Rust 1.89 ou mais novo.
     sudo apt install build-essential dpkg-dev pkg-config libgtk-4-dev libadwaita-1-dev \
       qemu-utils xorriso
     cargo test
-    ./empacotar.sh          # gera target/janela_<versão>_<arquitetura>.deb
+    ./empacotar.sh          # gera target/windows_<versão>_<arquitetura>.deb
 
 Para outro sistema operacional, veja "Levar para outro sistema" em [ARQUITETURA.md](ARQUITETURA.md).
 
@@ -143,3 +146,7 @@ Para outro sistema operacional, veja "Levar para outro sistema" em [ARQUITETURA.
 - [CLAUDE.md](CLAUDE.md): instruções para Claude Code e OpenCode.
 - [INSTRUCOES.md](INSTRUCOES.md): passo a passo para recriar, melhorar e compilar com um agente.
 - [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão.
+
+## Licença
+
+[MIT](LICENSE). Windows e Office são marcas da Microsoft, que não tem relação com este projeto.

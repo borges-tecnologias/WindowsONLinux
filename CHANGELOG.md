@@ -11,6 +11,7 @@ publicadas entram em "Não publicado".
 
 - Barra de progresso, percentual, GB e tempo restante ao exportar e importar, no app e no terminal.
 - Botão **Cancelar** na exportação e na importação. Apaga só o arquivo incompleto; o Windows não muda.
+- Licença MIT, e os avisos de licença das bibliotecas no pacote.
 
 ## 0.5.0 - 2026-12-28
 
