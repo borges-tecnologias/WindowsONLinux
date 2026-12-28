@@ -104,6 +104,44 @@ pub fn instalar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     iniciar_com_tela(c, p, Some(&iso))
 }
 
+/// Desliga por dentro do Windows. O botão da VM fica de reserva, porque o Windows pode só suspender com ele.
+pub fn desligar(c: &Config, p: &Caminhos) -> Result<()> {
+    if vm::acordar(p).is_ok() && desligar_por_dentro(c, p).unwrap_or(false) {
+        return Ok(());
+    }
+    vm::desligar(p, Duration::from_secs(120))
+}
+
+fn desligar_por_dentro(c: &Config, p: &Caminhos) -> Result<bool> {
+    anyhow::ensure!(rdp::senha_salva().is_some(), "senha não salva");
+    vm::esperar_rdp(c.rdp_porta, Duration::from_secs(10))?;
+    let cliente = rdp::Cliente::Freerdp;
+    let comando = rdp::comando(
+        cliente,
+        c,
+        "conhost.exe",
+        rdp::DESLIGAR,
+        None,
+        "janela-arquivo",
+    )?;
+    let mut filho = rdp::abrir(cliente, comando)?;
+    let fim = Instant::now() + Duration::from_secs(90);
+    let mut ligada = true;
+    while ligada && Instant::now() < fim {
+        // Conexão recusada: o pedido não chegou ao Windows.
+        if let Some(status) = filho.try_wait()?
+            && rdp::conferir(status).is_err()
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        ligada = vm::estado(p) == vm::Estado::Ligada;
+    }
+    let _ = filho.kill();
+    filho.wait()?;
+    Ok(!ligada)
+}
+
 pub const AJUDA_REPARO: &str = "\
 Espere o Windows ligar sem pressionar nada e entre na sua conta. No Explorador, abra a unidade de DVD da ISO \
 e execute setup.exe.\n
@@ -117,7 +155,7 @@ pub fn reparar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     let iso = achar_iso(iso)?;
     anyhow::ensure!(c.disco.is_file(), "o Windows ainda não foi instalado");
     if vm::estado(p) == vm::Estado::Ligada {
-        vm::desligar(p, Duration::from_secs(120))?;
+        desligar(c, p)?;
     }
     iniciar_com_tela(c, p, Some(&iso))
 }
@@ -155,7 +193,7 @@ pub fn exportar(
 ) -> Result<String> {
     if vm::estado(p) == vm::Estado::Ligada {
         avisar(DESLIGANDO)?;
-        vm::desligar(p, Duration::from_secs(120))?;
+        desligar(c, p)?;
     }
     backup::exportar(c, p, arquivo, avisar)?;
     let gb = std::fs::metadata(arquivo)?.len() as f64 / 1e9;
@@ -173,7 +211,7 @@ pub fn importar(
 ) -> Result<String> {
     if vm::estado(p) == vm::Estado::Ligada {
         avisar(DESLIGANDO)?;
-        vm::desligar(p, Duration::from_secs(120))?;
+        desligar(c, p)?;
     }
     let (nova, anterior) = backup::importar(c, p, &Host::detectar()?, arquivo, avisar)?;
     atalhos::aplicar(&nova, p, &config::home()?)?;
@@ -372,7 +410,7 @@ fn executar(cli: Cli) -> Result<()> {
         }
         Comando::Desligar => {
             println!("Desligando o Windows...");
-            vm::desligar(&p, Duration::from_secs(120))?;
+            desligar(&c, &p)?;
             println!("VM desligada.");
         }
         Comando::Ajustes => painel::abrir(p, true)?,
@@ -381,7 +419,7 @@ fn executar(cli: Cli) -> Result<()> {
                 let prazo = Duration::from_secs(u64::from(c.ocioso_min) * 60);
                 std::thread::sleep(prazo);
                 if vm::Uso::parado_ha(&p, prazo)? && vm::sem_tela(&p) {
-                    vm::desligar(&p, Duration::from_secs(120))?;
+                    desligar(&c, &p)?;
                 }
             }
         }

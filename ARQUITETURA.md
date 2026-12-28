@@ -73,6 +73,10 @@ pretas na volta: `dock.rs` percebe o fim da tela inteira, e `abrir_janela` recon
 **Suspensão.** Com o driver VirtIO, o Windows passa a suspender por falta de uso e deixa de aceitar conexões. A VM
 liga com `disable_s3`, e `garantir` acorda a que tiver sido ligada antes disso.
 
+**Desligamento.** O botão de energia da VM (`system_powerdown`) faz o que o Windows decidir, até suspender. Por isso
+`desligar` roda `shutdown.exe` por RDP, sem forçar, e deixa o botão de reserva. O `quit` do QEMU só existe no ícone
+vermelho da janela principal, com confirmação: nenhuma outra parte do app pode usá-lo.
+
 **Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de
 versão maior e com `digest`. O SHA-256 detecta download corrompido, mas a confiança é a da conta do GitHub: quem
 a controla publica o pacote e o `digest`. A instalação usa `pkexec apt-get`, e o processo se troca pelo novo

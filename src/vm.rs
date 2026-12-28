@@ -213,13 +213,25 @@ pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
         None => return Ok(()),
     }
     ler_ate(&mut leitor, fim, |_| false).context(
-        "o Windows ainda não desligou. A VM continua ligada; confira com: windows estado",
+        "o Windows ainda não desligou. Pode haver um documento não salvo ou uma atualização",
     )?;
     Ok(())
 }
 
+/// Corta a energia da VM, sem o Windows saber. Pode perder dados: só a pedido de quem usa.
+pub fn cortar_energia(p: &Caminhos) -> Result<()> {
+    let mut socket = conectar_qmp(p).context("a VM já está desligada")?;
+    let fim = Instant::now() + Duration::from_secs(10);
+    let mut leitor = BufReader::new(socket.try_clone()?);
+    let quit = json!({ "execute": "quit" });
+    if mandar(&mut socket, &mut leitor, fim, &[quit])?.is_some() {
+        ler_ate(&mut leitor, fim, |_| false)?;
+    }
+    Ok(())
+}
+
 /// Uma VM ligada antes de `disable_s3` existir ainda pode suspender e deixar de aceitar conexões.
-fn acordar(p: &Caminhos) -> Result<()> {
+pub fn acordar(p: &Caminhos) -> Result<()> {
     let mut socket = conectar_qmp(p)?;
     let fim = Instant::now() + Duration::from_secs(5);
     let mut leitor = BufReader::new(socket.try_clone()?);
@@ -332,7 +344,7 @@ mod testes {
                 let nome = v["execute"].as_str().unwrap().to_owned();
                 writeln!(s, r#"{{"event":"X"}}"#).unwrap();
                 writeln!(s, r#"{{"return":{{}}}}"#).unwrap();
-                let ultimo = nome == "system_powerdown";
+                let ultimo = nome == "system_powerdown" || nome == "quit";
                 recebidos.push(nome);
                 if encerra && ultimo {
                     break;
@@ -392,6 +404,15 @@ mod testes {
         let servidor = qmp_falso(&p, true);
         desligar(&p, Duration::from_secs(5)).unwrap();
         servidor.join().unwrap();
+    }
+
+    #[test]
+    fn cortar_energia_encerra_o_qemu() {
+        let (_d, p) = pasta();
+        assert!(cortar_energia(&p).is_err());
+        let servidor = qmp_falso(&p, true);
+        cortar_energia(&p).unwrap();
+        assert_eq!(servidor.join().unwrap(), ["qmp_capabilities", "quit"]);
     }
 
     #[test]

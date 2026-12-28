@@ -5,6 +5,17 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.11.0 - 2026-12-28
+
+### Adicionado
+
+- Ícone vermelho ao lado de **Desligar**, quando o Windows está ligado: força o desligamento na hora, como tirar
+  da tomada. Pede confirmação, porque pode perder dados.
+
+### Corrigido
+
+- **Desligar** podia só suspender o Windows. Agora o pedido é feito dentro dele.
+
 ## 0.10.1 - 2026-12-28
 
 ### Mudado

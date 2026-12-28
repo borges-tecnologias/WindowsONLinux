@@ -276,16 +276,20 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
     botao(
         &estado,
         "Desligar",
-        com!(t, || t.confirmar(
-            "Desligar o Windows?",
-            "Salve antes os documentos abertos.",
-            "Desligar",
-            |t| t.tarefa(
-                "Desligando o Windows...",
-                |_, p| vm::desligar(&p, Duration::from_secs(120)),
-                |t, ()| t.avisar("Windows desligado")
-            ),
-        )),
+        com!(t, || {
+            t.confirmar(
+                "Desligar o Windows?",
+                "Salve antes os documentos abertos.",
+                "Desligar",
+                |t| {
+                    t.tarefa(
+                        "Desligando o Windows...",
+                        |c, p| crate::desligar(&c, &p),
+                        |t, ()| t.avisar("Windows desligado"),
+                    )
+                },
+            )
+        }),
     );
     g.add(&estado);
     let inicio = home()

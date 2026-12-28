@@ -29,6 +29,8 @@ struct Painel {
     luz: gtk::Box,
     estado: gtk::Label,
     energia: gtk::Button,
+    /// Vermelho, e só aparece com o Windows ligado.
+    cortar: gtk::Button,
     ocupado: Cell<bool>,
     /// Página aberta pelo menu, no lugar dos programas.
     pagina: Cell<Option<&'static str>>,
@@ -126,6 +128,7 @@ impl Painel {
         } else {
             self.luz.remove_css_class("ligada");
         }
+        self.cortar.set_visible(ligada);
         self.energia
             .set_label(if ligada { "Desligar" } else { "Ligar" });
         self.energia.set_sensitive(instalada && !self.ocupado.get());
@@ -334,8 +337,37 @@ impl Painel {
         dialogo.connect_response(Some("sim"), move |_, _| {
             p.tarefa(
                 "Desligando o Windows…",
-                |_, p| vm::desligar(&p, Duration::from_secs(120)),
+                |c, p| crate::desligar(&c, &p),
                 |p, ()| p.avisar("Windows desligado"),
+            );
+        });
+        dialogo.present(Some(&self.janela));
+    }
+
+    /// Não passa por `tarefa`: precisa funcionar enquanto o desligamento normal espera.
+    fn cortar_energia(self: &Rc<Self>) {
+        let dialogo = dialogo(
+            Some("Forçar o desligamento?"),
+            Some(
+                "É como tirar da tomada: o que não foi salvo será perdido, e o Windows pode ser danificado. Nunca use durante uma atualização.\n\nUse só se o botão Desligar não funcionar.",
+            ),
+        );
+        dialogo.add_responses(&[("nao", "Cancelar"), ("sim", "Forçar")]);
+        dialogo.set_response_appearance("sim", adw::ResponseAppearance::Destructive);
+        dialogo.set_default_response(Some("nao"));
+        dialogo.set_close_response("nao");
+        let p = self.clone();
+        dialogo.connect_response(Some("sim"), move |_, _| {
+            let (p, caminhos) = (p.clone(), p.caminhos.clone());
+            segundo_plano(
+                move || vm::cortar_energia(&caminhos),
+                move |resultado| {
+                    match resultado {
+                        Ok(()) => p.avisar("Windows desligado à força"),
+                        Err(erro) => p.avisar(&format!("{erro:#}")),
+                    }
+                    p.atualizar();
+                },
             );
         });
         dialogo.present(Some(&self.janela));
@@ -702,6 +734,11 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
 
     let estado = gtk::Label::builder().hexpand(true).xalign(0.0).build();
     let energia = gtk::Button::new();
+    let cortar = gtk::Button::builder()
+        .icon_name("system-shutdown-symbolic")
+        .tooltip_text("Forçar o desligamento")
+        .css_classes(["flat", "cortar"])
+        .build();
     let rodape = gtk::Box::builder()
         .spacing(10)
         .margin_top(10)
@@ -720,6 +757,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .visible(false)
         .build();
     rodape.append(&energia);
+    rodape.append(&cortar);
     rodape.append(&cancelar);
 
     let conteudo = adw::ToolbarView::builder().content(&pilha).build();
@@ -781,6 +819,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         luz,
         estado,
         energia,
+        cortar,
         ocupado: Cell::new(false),
         pagina: Cell::new(None),
         tarefa_atual: RefCell::default(),
@@ -811,6 +850,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     p.cancelar.connect_clicked(move |_| f());
     let f = ao(|p| p.mudar_energia());
     p.energia.connect_clicked(move |_| f());
+    let f = ao(|p| p.cortar_energia());
+    p.cortar.connect_clicked(move |_| f());
     let f = ao(|p| p.procurar_programas());
     procurar.connect_clicked(move |_| f());
     let paginas: [Pagina; 3] = [

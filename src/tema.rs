@@ -2,16 +2,16 @@
 use crate::config::Tema;
 use adw::{gdk, gtk};
 
-/// fundo, barra, cartão, botão, texto, borda, ligado, topo e base do degradê
-fn paleta(tema: Tema) -> [&'static str; 9] {
+/// fundo, barra, cartão, botão, texto, borda, ligado, topo e base do degradê, desligar
+fn paleta(tema: Tema) -> [&'static str; 10] {
     match tema {
         Tema::Preto => [
             "#343438", "#3a3a3f", "#46464c", "#56565d", "#f4f4f5", "#55555c", "#5bd199", "#404046",
-            "#2e2e32",
+            "#2e2e32", "#ff6961",
         ],
         Tema::Branco => [
             "#fafafa", "#ffffff", "#ffffff", "#e8e8ea", "#1d1d1f", "#dcdce0", "#1c8f58", "#ffffff",
-            "#ececf0",
+            "#ececf0", "#d32f2f",
         ],
     }
 }
@@ -27,6 +27,7 @@ fn css(tema: Tema) -> String {
         ligado,
         topo,
         base,
+        desligar,
     ] = paleta(tema);
     format!(
         ":root {{
@@ -84,7 +85,8 @@ fn css(tema: Tema) -> String {
         .painel .luz {{
             min-width: 8px; min-height: 8px; border-radius: 4px; background: alpha({texto}, 0.4);
         }}
-        .painel .luz.ligada {{ background: {ligado}; }}"
+        .painel .luz.ligada {{ background: {ligado}; }}
+        .painel button.cortar, .painel button.cortar image {{ color: {desligar}; }}"
     )
 }
 

@@ -24,7 +24,8 @@ extrair com `dpkg -x` e apontar `PKG_CONFIG_PATH` para eles.
 
 - Apagar, recriar ou sobrescrever `~/.local/share/janela`. É o Windows real do usuário, com Office ativado.
 - Apagar `~/.local/share/janela.anterior-*`: é o Windows guardado por uma importação. Quem apaga é o usuário.
-- Matar o processo do QEMU nem usar `quit` por QMP. Use `windows desligar`.
+- Matar o processo do QEMU nem usar `quit` por QMP. Use `windows desligar`. O ícone vermelho do app usa `quit`,
+  mas só quem clica é o usuário.
 - Desligar a VM durante uma atualização do Windows.
 - Pôr a senha em argumento, log, teste, commit ou configuração. Não peça a senha ao usuário: ele usa
   `windows senha`. O PIN do Windows não funciona no RDP.

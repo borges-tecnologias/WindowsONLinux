@@ -91,6 +91,9 @@ pub fn win_r() -> Result<String> {
     Ok(powershell(&script.replace("CODIGO", &codigo()?)))
 }
 
+/// Argumentos do `conhost.exe` para desligar o Windows. Com espera, ele fecharia os programas sem salvar.
+pub const DESLIGAR: &str = "--headless shutdown.exe /s /t 0";
+
 /// Diferente a cada abertura: é como o Windows reconhece uma repetição.
 fn codigo() -> Result<String> {
     let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
@@ -257,7 +260,7 @@ pub fn comando(
     })
 }
 
-fn senha_salva() -> Option<Vec<u8>> {
+pub fn senha_salva() -> Option<Vec<u8>> {
     let saida = Command::new("secret-tool")
         .args(["lookup", "aplicativo", "janela"])
         .stderr(Stdio::null())
