@@ -100,6 +100,7 @@ fn css(tema: Tema) -> String {
         }}
         .cartao .nome {{ font-weight: 600; opacity: 0.8; }}
         .cartao .valor {{ font-size: 26px; font-weight: 700; }}
+        .cartao .percentual {{ font-size: 18px; font-weight: 600; opacity: 0.75; }}
         .cartao .detalhe {{ font-size: 13px; opacity: 0.75; }}
         .cartao .grafico {{ color: var(--tom); }}
         .cartao progressbar trough {{

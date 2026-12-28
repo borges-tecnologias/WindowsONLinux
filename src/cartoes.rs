@@ -11,6 +11,8 @@ use std::time::Duration;
 
 struct Cartao {
     valor: gtk::Label,
+    /// Ao lado do valor, na mesma linha.
+    percentual: gtk::Label,
     detalhes: [gtk::Label; 2],
 }
 
@@ -21,6 +23,18 @@ impl Cartao {
             rotulo.set_text(texto);
             rotulo.set_tooltip_text(Some(texto));
         }
+    }
+
+    fn escrever_uso(&self, usado: u64, total: u64) {
+        let livre = total.saturating_sub(usado);
+        self.escrever(
+            &tamanho(usado),
+            [
+                &format!("em uso, de {}", tamanho(total)),
+                &format!("{} livres ({})", tamanho(livre), por_cento(livre, total)),
+            ],
+        );
+        self.percentual.set_text(&por_cento(usado, total));
     }
 }
 
@@ -48,6 +62,10 @@ fn modelo(cpuinfo: &str) -> Option<String> {
         .replace("(TM)", "");
     let nome = nome.split(" CPU").next()?.split(" @").next()?;
     Some(nome.trim().to_owned())
+}
+
+fn por_cento(parte: u64, total: u64) -> String {
+    format!("{:.0}%", parte as f64 * 100.0 / total.max(1) as f64)
 }
 
 fn duracao(tempo: Duration) -> String {
@@ -93,19 +111,17 @@ impl Cartoes {
         );
         self.grafico.queue_draw();
 
+        self.memoria.percentual.set_text("");
+        self.disco.percentual.set_text("");
+        let sem_dados = if crate::qemu::socket_agente(&self.caminhos).exists() {
+            ["Esperando o Windows informar", "Precisa dos drivers VirtIO"]
+        } else {
+            ["Desligue e ligue o Windows", "para ver estes dados"]
+        };
         let memoria = tamanho(u64::from(c.ram_mb) << 20);
         match m.ram {
-            Some((usado, total)) => self.memoria.escrever(
-                &tamanho(usado),
-                [
-                    &format!("de {} em uso", tamanho(total)),
-                    &format!("{} livres", tamanho(total.saturating_sub(usado))),
-                ],
-            ),
-            None if ligado => self.memoria.escrever(
-                "—",
-                [&format!("{memoria} reservados"), "Sem dados do Windows"],
-            ),
+            Some((usado, total)) => self.memoria.escrever_uso(usado, total),
+            None if ligado => self.memoria.escrever("—", sem_dados),
             None => self
                 .memoria
                 .escrever("—", [&format!("{memoria} ao ligar"), "Nada em uso agora"]),
@@ -115,21 +131,13 @@ impl Cartoes {
         let ocupa = std::fs::metadata(&c.disco).map_or(0, |d| d.blocks() * 512);
         let ocupa = format!("Ocupa {} no Ubuntu", tamanho(ocupa));
         match m.disco {
-            Some((usado, total)) => self.disco.escrever(
-                &tamanho(usado),
-                [
-                    &format!(
-                        "de {} · {} livres",
-                        tamanho(total),
-                        tamanho(total.saturating_sub(usado))
-                    ),
-                    &ocupa,
-                ],
-            ),
+            Some((usado, total)) => self.disco.escrever_uso(usado, total),
+            None if ligado => self.disco.escrever("—", sem_dados),
             None => self
                 .disco
                 .escrever("—", [&format!("Limite de {} GB", c.disco_gb), &ocupa]),
         }
+        self.disco.valor.set_tooltip_text(Some(&ocupa));
         for (nivel, medida) in self.niveis.iter().zip([m.ram, m.disco]) {
             let (usado, total) = medida.unwrap_or((0, 1));
             nivel.set_fraction(usado as f64 / total as f64);
@@ -195,8 +203,12 @@ fn cartao(
         .accessible_role(gtk::AccessibleRole::Group)
         .build();
     caixa.append(&topo);
-    valor.set_margin_top(8);
-    caixa.append(&valor);
+    valor.set_hexpand(true);
+    let percentual = rotulo("percentual");
+    let linha = gtk::Box::builder().margin_top(8).spacing(8).build();
+    linha.append(&valor);
+    linha.append(&percentual);
+    caixa.append(&linha);
     // O mesmo espaço em todos, para os textos ficarem na mesma linha.
     let meio = gtk::Box::builder().height_request(36).build();
     if let Some(medidor) = medidor {
@@ -207,7 +219,11 @@ fn cartao(
     detalhes.iter().for_each(|d| caixa.append(d));
     caixa.update_property(&[gtk::accessible::Property::Label(nome)]);
     grade.append(&caixa);
-    Cartao { valor, detalhes }
+    Cartao {
+        valor,
+        percentual,
+        detalhes,
+    }
 }
 
 pub fn criar(caminhos: &Caminhos) -> gtk::Box {
@@ -280,6 +296,12 @@ pub fn criar(caminhos: &Caminhos) -> gtk::Box {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn por_cento_arredonda_e_aceita_zero() {
+        assert_eq!(por_cento(38, 79), "48%");
+        assert_eq!(por_cento(0, 0), "0%");
+    }
 
     #[test]
     fn duracao_em_texto() {

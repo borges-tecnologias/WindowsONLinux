@@ -5,6 +5,13 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.13.1 - 2026-12-28
+
+### Mudado
+
+- Os cartões de memória e disco mostram o percentual usado e o livre.
+- Com o Windows ligado desde antes da 0.13.0, eles avisam que é preciso desligá-lo e ligá-lo para ver os dados.
+
 ## 0.13.0 - 2026-12-28
 
 ### Adicionado
