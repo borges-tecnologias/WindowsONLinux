@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.6.0_amd64.deb
+    sudo apt install ./windows_0.7.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -50,6 +50,20 @@ O botão de sol e lua troca entre o tema preto e o branco.
 No menu, **Instalar Windows…** aparece se ainda não há Windows, e **Reparar Windows…**, se já há. Os dois pedem
 a ISO. O reparo é feito pelo instalador da Microsoft e mantém programas e documentos, desde que você confirme
 "Manter arquivos pessoais e aplicativos".
+
+## Mudar a resolução
+
+O vídeo básico da VM não muda de resolução. Isto vale para **Mostrar a área de trabalho**; os programas
+abertos no Ubuntu já seguem o seu monitor.
+
+1. Em **Ajustes → Sistema → Vídeo**, baixe a ISO `virtio-win` e selecione-a em **Escolher…**. Isso também liga
+   **Resolução ajustável (VirtIO)**.
+2. Crie um snapshot em **Ajustes**, com o Windows desligado.
+3. No menu do app, abra **Mostrar a área de trabalho**.
+4. No Windows, abra a unidade `virtio-win`, execute `virtio-win-guest-tools` e reinicie.
+5. Mude a resolução em **Configurações → Sistema → Tela**.
+
+Se a tela ficar preta, desligue o Windows e a opção **Resolução ajustável (VirtIO)**.
 
 ## Arquivos do Windows
 
@@ -126,6 +140,7 @@ documentos, os snapshots e a ativação. **Importar Windows (backup)…** restau
 | "o Windows recusou o usuário ou a senha" | Rode `windows senha`. Use a senha da conta, não o PIN. |
 | Nada abre depois de mudar a porta | Desligue e ligue o Windows. |
 | Preciso ver a tela do Windows | `windows desligar` e depois `windows iniciar --tela`. |
+| A resolução não muda | Veja [Mudar a resolução](#mudar-a-resolução). |
 | Acentos ou `ç` errados | Desligue e ligue o Windows: uma sessão antiga mantém o teclado antigo. |
 | Outro erro de conexão | `WLOG_LEVEL=INFO windows abrir notepad.exe` mostra o log. |
 

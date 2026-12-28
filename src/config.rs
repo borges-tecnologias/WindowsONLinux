@@ -40,6 +40,12 @@ pub struct Config {
     /// Minutos sem uso até desligar a VM; 0 nunca desliga.
     #[serde(default)]
     pub ocioso_min: u32,
+    /// Placa VirtIO, que muda de resolução com o driver instalado no Windows.
+    #[serde(default)]
+    pub video_virtio: bool,
+    /// ISO `virtio-win`, conectada junto com a área de trabalho.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drivers: Option<PathBuf>,
     #[serde(default)]
     pub tema: Tema,
     #[serde(default = "cem")]
@@ -164,6 +170,8 @@ impl Config {
             args_extras: vec![],
             portas: vec![],
             ocioso_min: 0,
+            video_virtio: false,
+            drivers: None,
             tema: Tema::Preto,
             escala: 100,
             area_transferencia: true,
@@ -213,6 +221,10 @@ impl Config {
         ensure!(
             self.disco.is_absolute(),
             "disco deve ser um caminho absoluto"
+        );
+        ensure!(
+            self.drivers.as_ref().is_none_or(|d| d.is_absolute()),
+            "drivers deve ser um caminho absoluto"
         );
         ensure!(self.rdp_porta >= 1024, "rdp_porta deve ser no mínimo 1024");
         ensure!(

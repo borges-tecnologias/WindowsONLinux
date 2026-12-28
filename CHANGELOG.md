@@ -5,6 +5,13 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.7.0 - 2026-12-28
+
+### Adicionado
+
+- **Vídeo** nos Ajustes: ISO dos drivers VirtIO e **Resolução ajustável**, para mudar a resolução da área de
+  trabalho do Windows.
+
 ## 0.6.0 - 2026-12-28
 
 ### Adicionado

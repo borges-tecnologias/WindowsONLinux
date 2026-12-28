@@ -89,6 +89,7 @@ classes e chaveiro: trocá-lo exigiria mover a VM e salvar a senha de novo.
 | RDP em vez de SPICE, VNC ou Looking Glass | só o RDP entrega cada programa como janela separada |
 | FreeRDP como padrão | no Linux, o `ironrdp-viewer` 0.2.0 não compartilha pastas |
 | Disco NVMe e rede e1000e | o instalador do Windows reconhece os dois sem driver extra |
+| Vídeo básico por padrão, VirtIO opcional | a VirtIO muda de resolução, mas exige driver no Windows; o básico é a volta segura |
 | Uma ISO por canal IDE | cada canal do q35 aceita uma unidade |
 | Socket do TPM em `~/.local/share` | o AppArmor do Ubuntu bloqueia o swtpm em `$XDG_RUNTIME_DIR/janela` |
 | Resposta X.224, e não só porta aberta | o QEMU aceita a conexão antes de o Windows subir |

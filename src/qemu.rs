@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub struct Midia<'a> {
     pub windows: Option<&'a Path>,
     pub preparo: Option<&'a Path>,
+    pub drivers: Option<&'a Path>,
 }
 
 /// `prefixo` + caminho; o QEMU separa opções por vírgula e lê `,,` como vírgula literal.
@@ -73,6 +74,7 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
     for (id, iso, canal, ordem) in [
         ("windows", midia.windows, "ide.0", 1),
         ("preparo", midia.preparo, "ide.1", 3),
+        ("drivers", midia.drivers, "ide.2", 4),
     ] {
         if let Some(iso) = iso {
             let prefixo = format!("if=none,id={id},media=cdrom,format=raw,readonly=on,file=");
@@ -94,6 +96,8 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
     opt!("-device", "e1000e,netdev=rede");
     opt!("-device", "qemu-xhci");
     opt!("-device", "usb-tablet");
+    // Sem o driver, o Windows usa a VirtIO como vídeo básico e continua mostrando a tela.
+    opt!("-vga", "{}", if c.video_virtio { "virtio" } else { "std" });
 
     if c.tpm {
         opt(
@@ -180,7 +184,7 @@ mod testes {
             &c,
             &Midia {
                 windows: Some(iso),
-                preparo: None,
+                ..Midia::default()
             },
             true,
         );
@@ -195,10 +199,21 @@ mod testes {
             &Midia {
                 windows: Some(iso),
                 preparo: Some(iso),
+                drivers: Some(iso),
             },
             true,
         );
         assert!(l.contains("drive=windows,bus=ide.0") && l.contains("drive=preparo,bus=ide.1"));
+        assert!(l.contains("drive=drivers,bus=ide.2"));
+    }
+    #[test]
+    fn video_virtio_so_quando_escolhido() {
+        assert!(linha(&cfg()).contains("-vga std"));
+        let c = Config {
+            video_virtio: true,
+            ..cfg()
+        };
+        assert!(linha(&c).contains("-vga virtio"));
     }
     #[test]
     fn sem_tpm_nao_cita_tpm() {

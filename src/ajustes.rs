@@ -6,7 +6,7 @@ use adw::{gio, glib, gtk};
 use anyhow::{Context, Result, anyhow};
 use std::cell::{Cell, RefCell};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -232,6 +232,17 @@ fn itens(texto: &str) -> Vec<String> {
     texto.split_whitespace().map(str::to_owned).collect()
 }
 
+const ISO_DRIVERS: &str =
+    "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso";
+
+fn descrever_iso(iso: Option<&Path>) -> String {
+    match iso {
+        None => "Nenhuma".into(),
+        Some(iso) if iso.is_file() => iso.display().to_string(),
+        Some(iso) => format!("Não encontrei {}", iso.display()),
+    }
+}
+
 fn pagina_sistema(t: &T) -> adw::PreferencesPage {
     let pagina = adw::PreferencesPage::new();
     let c = t.config.borrow().clone();
@@ -321,6 +332,54 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
         }),
     ));
     g.add(&linha("GPU", "Virtual. A RTX dedicada exige ativar o vídeo integrado na BIOS e ainda não está disponível."));
+    pagina.add(&g);
+
+    let g = grupo(
+        "Vídeo",
+        "Para mudar a resolução, escolha a ISO virtio-win, desligue o Windows e use Mostrar a área de trabalho. \
+         Lá dentro, abra a unidade virtio-win, execute virtio-win-guest-tools e reinicie.",
+    );
+    let placa = chave(
+        "Resolução ajustável (VirtIO)",
+        "Vale na próxima vez que o Windows ligar. Se a tela ficar preta, desligue esta opção",
+        c.video_virtio,
+        com!(t, |v| {
+            t.mudar(|c| c.video_virtio = v);
+        }),
+    );
+    let drivers = linha("ISO dos drivers", &descrever_iso(c.drivers.as_deref()));
+    botao(
+        &drivers,
+        "Baixar",
+        com!(t, || gtk::UriLauncher::new(ISO_DRIVERS).launch(
+            Some(&t.janela),
+            gio::Cancellable::NONE,
+            |_| {}
+        )),
+    );
+    let (mostrar_iso, ligar) = (drivers.clone(), placa.clone());
+    botao(
+        &drivers,
+        "Escolher…",
+        com!(t, || {
+            let (t2, linha, ligar) = (t.clone(), mostrar_iso.clone(), ligar.clone());
+            crate::painel::seletor("Escolher a ISO dos drivers", "Imagem ISO", "iso").open(
+                Some(&t.janela),
+                gio::Cancellable::NONE,
+                move |resposta| {
+                    let Some(iso) = resposta.ok().and_then(|f| f.path()) else {
+                        return;
+                    };
+                    if t2.mudar(|c| c.drivers = Some(iso.clone())) {
+                        linha.set_subtitle(&descrever_iso(Some(&iso)));
+                        ligar.set_active(true);
+                    }
+                },
+            );
+        }),
+    );
+    g.add(&drivers);
+    g.add(&placa);
     pagina.add(&g);
     pagina
 }

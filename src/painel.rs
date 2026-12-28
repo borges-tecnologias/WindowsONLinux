@@ -497,7 +497,7 @@ fn mostrar_tema(botao: &gtk::Button, atual: Tema) {
     botao.set_tooltip_text(Some(texto));
 }
 
-fn seletor(titulo: &str, tipo: &str, extensao: &str) -> gtk::FileDialog {
+pub fn seletor(titulo: &str, tipo: &str, extensao: &str) -> gtk::FileDialog {
     let filtro = gtk::FileFilter::new();
     filtro.set_name(Some(tipo));
     filtro.add_suffix(extensao);

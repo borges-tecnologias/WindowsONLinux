@@ -185,7 +185,7 @@ pub fn importar(
     Ok(texto)
 }
 
-/// Mostra a área de trabalho, com a ISO de preparação conectada.
+/// Mostra a área de trabalho, com as ISOs de preparação e de drivers conectadas.
 pub fn iniciar_com_tela(c: &Config, p: &Caminhos, iso: Option<&Path>) -> Result<()> {
     let preparo = preparo::criar_iso_preparo(p)?;
     vm::iniciar(
@@ -194,6 +194,8 @@ pub fn iniciar_com_tela(c: &Config, p: &Caminhos, iso: Option<&Path>) -> Result<
         &Midia {
             windows: iso,
             preparo: Some(&preparo),
+            // Uma ISO apagada depois de usada não pode impedir o Windows de ligar.
+            drivers: c.drivers.as_deref().filter(|d| d.is_file()),
         },
         true,
     )
