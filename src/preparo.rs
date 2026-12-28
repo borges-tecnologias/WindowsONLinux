@@ -5,7 +5,8 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const PACOTES: &str = "sudo apt install qemu-system-x86 qemu-utils swtpm ovmf freerdp3-x11";
+pub const PACOTES: &str =
+    "sudo apt install qemu-system-x86 qemu-utils swtpm ovmf freerdp3-x11 libsecret-tools";
 
 pub fn verificar_espaco(livre_gb: u64, disco_gb: u32) -> Result<()> {
     ensure!(

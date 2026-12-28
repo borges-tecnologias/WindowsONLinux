@@ -1,3 +1,4 @@
+mod atalhos;
 mod config;
 mod preparo;
 mod qemu;
@@ -8,6 +9,7 @@ use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use config::{Caminhos, Config, Host};
 use qemu::Midia;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -34,10 +36,15 @@ enum Comando {
     },
     /// Abre um programa do Windows como janela
     Abrir {
-        #[arg(long)]
+        #[arg(long, value_enum, default_value = "freerdp")]
         cliente: rdp::Cliente,
+        /// Nome de um atalho (word) ou programa do Windows (notepad.exe)
         programa: String,
     },
+    /// Cria no Ubuntu os atalhos dos programas do Windows
+    Atalhos,
+    /// Guarda a senha do Windows no chaveiro do GNOME
+    Senha,
     /// Pede ao Windows que desligue
     Desligar,
     /// Diz se a VM está ligada
@@ -60,8 +67,28 @@ fn esperar_windows(c: &Config) -> Result<()> {
     Ok(())
 }
 
+fn garantir_windows(c: &Config, p: &Caminhos) -> Result<()> {
+    if vm::estado(p) == vm::Estado::Desligada {
+        vm::iniciar(c, p, &Midia::default(), false)?;
+    }
+    esperar_windows(c)
+}
+
 fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let resultado = executar(Cli::parse());
+    // Aberto pelo Dock não há terminal para mostrar o erro.
+    if let Err(erro) = &resultado
+        && !std::io::stderr().is_terminal()
+    {
+        let _ = std::process::Command::new("notify-send")
+            .args(["--app-name=janela", "--", "janela"])
+            .arg(format!("{erro:#}"))
+            .status();
+    }
+    resultado
+}
+
+fn executar(cli: Cli) -> Result<()> {
     let p = Caminhos::do_ambiente()?;
     let c = Config::carregar(&p)?;
     match cli.comando {
@@ -103,18 +130,25 @@ fn main() -> Result<()> {
             }
         }
         Comando::Abrir { cliente, programa } => {
-            let mut comando = rdp::comando(cliente, &c, &programa)?;
-            if vm::estado(&p) == vm::Estado::Desligada {
-                vm::iniciar(&c, &p, &Midia::default(), false)?;
-            }
-            esperar_windows(&c)?;
-            let status = comando
-                .status()
-                .context("não consegui executar o cliente RDP")?;
-            ensure!(
-                status.success(),
-                "o cliente RDP terminou com erro ({status})"
-            );
+            let atalho = atalhos::procurar(&p, &programa);
+            let (alvo, argumentos) = match &atalho {
+                Some(a) => (a.programa.as_str(), a.argumentos.as_str()),
+                None => (programa.as_str(), ""),
+            };
+            let classe = format!("janela-{}", atalhos::id(&programa));
+            let comando = rdp::comando(cliente, &c, alvo, argumentos, &classe)?;
+            garantir_windows(&c, &p)?;
+            rdp::conferir(rdp::abrir(cliente, comando)?.wait()?)?;
+        }
+        Comando::Atalhos => {
+            garantir_windows(&c, &p)?;
+            println!("Lendo os programas do Windows...");
+            let nomes = atalhos::atualizar(&c, &p, &config::home()?)?;
+            println!("{} atalhos criados: {}", nomes.len(), nomes.join(", "));
+        }
+        Comando::Senha => {
+            rdp::salvar_senha()?;
+            println!("Senha salva no chaveiro.");
         }
         Comando::Desligar => {
             println!("Desligando o Windows...");
