@@ -5,6 +5,15 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.15.0 - 2026-12-28
+
+### Adicionado
+
+- Comportamento da barra flutuante, nos Ajustes dela: sempre no topo, ocultar sob janelas ou exibir só com o
+  mouse. Oculta, ela volta ao passar o mouse no lugar dela e deixa os cliques passarem para a janela de baixo.
+- Uma pequena extensão do GNOME, `barra@janela`, que os dois modos novos usam. Só é ativada ao escolher um deles, e o
+  GNOME a carrega depois de sair da conta do Ubuntu e entrar de novo.
+
 ## 0.14.0 - 2026-12-28
 
 ### Adicionado

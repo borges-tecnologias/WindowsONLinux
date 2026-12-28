@@ -13,6 +13,32 @@ pub const TRANSPARENCIAS: (f64, f64) = (0.0, 90.0);
 /// Em pixels, no tamanho de 100%.
 const LARGURAS: (f64, f64) = (1100.0, 3000.0);
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Modo {
+    #[default]
+    Topo,
+    Janela,
+    Mouse,
+}
+
+impl Modo {
+    /// Na ordem em que aparecem nos Ajustes.
+    pub const TODOS: [(Self, &str); 3] = [
+        (Self::Topo, "Sempre no topo"),
+        (Self::Janela, "Ocultar sob janelas"),
+        (Self::Mouse, "Exibir só com o mouse"),
+    ];
+
+    pub fn exibe(self, coberta: bool, mouse: bool) -> bool {
+        match self {
+            Self::Topo => true,
+            Self::Janela => mouse || !coberta,
+            Self::Mouse => mouse,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Aparencia {
@@ -20,6 +46,7 @@ pub struct Aparencia {
     pub transparencia: f64,
     pub largura: f64,
     pub redimensionar: bool,
+    pub modo: Modo,
 }
 
 impl Default for Aparencia {
@@ -29,6 +56,7 @@ impl Default for Aparencia {
             transparencia: 18.0,
             largura: 1280.0,
             redimensionar: true,
+            modo: Modo::Topo,
         }
     }
 }
@@ -135,6 +163,7 @@ mod testes {
         let nova = Aparencia {
             tamanho: 140.0,
             redimensionar: false,
+            modo: Modo::Janela,
             ..Aparencia::default()
         };
         nova.salvar(&p).unwrap();
@@ -144,6 +173,14 @@ mod testes {
         assert_eq!((lida.tamanho, lida.largura), (200.0, 1280.0));
         fs::write(arquivo(&p), "isto não é toml").unwrap();
         assert_eq!(Aparencia::carregar(&p), Aparencia::default());
+    }
+
+    #[test]
+    fn cada_modo_exibe_na_hora_certa() {
+        assert!(Modo::Topo.exibe(true, false));
+        assert!(!Modo::Janela.exibe(true, false));
+        assert!(Modo::Janela.exibe(true, true) && Modo::Janela.exibe(false, false));
+        assert!(!Modo::Mouse.exibe(false, false) && Modo::Mouse.exibe(true, true));
     }
 
     #[test]

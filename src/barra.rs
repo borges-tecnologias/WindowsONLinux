@@ -1,12 +1,12 @@
 //! Barra flutuante: uso do Windows e controles da máquina, sempre por cima das outras janelas.
 use crate::ajustes::{dialogo, segundo_plano};
-use crate::aparencia::{Aparencia, TAMANHOS, TRANSPARENCIAS};
+use crate::aparencia::{Aparencia, Modo, TAMANHOS, TRANSPARENCIAS};
 use crate::config::{Caminhos, Config, Tema};
 use crate::medidas::{INTERVALO, Medidas, Situacao, grafico, medir, tamanho};
 use crate::painel::{ID, abrir_separado, achar_janela};
 use crate::{bandeja, dock, tema, vm};
 use adw::prelude::*;
-use adw::{gdk, glib, gtk};
+use adw::{gdk, gio, glib, gtk};
 use anyhow::Result;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -17,6 +17,13 @@ const TITULO: &str = "Windows — Barra";
 const AJUSTES: &str = "Ajustes da barra";
 /// Quanto da borda direita, em pixels, serve para puxar.
 const BORDA: f64 = 14.0;
+const EXTENSAO: &str = "barra@janela";
+/// De quanto em quanto tempo a barra pergunta ao GNOME se deve se ocultar.
+const VIGIA: Duration = Duration::from_millis(200);
+/// Perguntas seguidas com a mesma resposta: passar o mouse depressa não faz a barra piscar.
+const FIRMEZA: i32 = 2;
+/// Perguntas em que ela continua na tela depois de aberta pelo ícone: 3 segundos.
+const FOLGA: i32 = 15;
 struct Barra {
     caminhos: Caminhos,
     janela: gtk::ApplicationWindow,
@@ -37,6 +44,11 @@ struct Barra {
     lugar: Cell<Option<(i32, i32)>>,
     icone_visivel: Rc<Cell<bool>>,
     aparencia: Cell<Aparencia>,
+    /// Escondida por um instante; o mouse ou o fim da outra janela a traz de volta.
+    recolhida: Cell<bool>,
+    /// Quantas perguntas seguidas pediram para mudar `recolhida`.
+    pedidos: Cell<i32>,
+    esmaecer: adw::TimedAnimation,
 }
 
 type B = Rc<Barra>;
@@ -170,7 +182,48 @@ impl Barra {
         }
     }
 
+    fn recolher(&self, recolhida: bool) {
+        self.pedidos.set(0);
+        if self.recolhida.replace(recolhida) == recolhida {
+            return;
+        }
+        // Recolhida, ela deixa os cliques passarem para a janela que está embaixo.
+        if let Some(superficie) = self.janela.surface() {
+            let nada = gtk::cairo::Region::create();
+            superficie.set_input_region(recolhida.then_some(&nada));
+        }
+        self.esmaecer.set_value_from(self.janela.opacity());
+        self.esmaecer
+            .set_value_to(if recolhida { 0.0 } else { 1.0 });
+        self.esmaecer.play();
+    }
+
+    /// Sem a extensão, o GNOME não responde e a barra fica sempre na tela.
+    async fn vigiar(&self) {
+        let modo = self.aparencia.get().modo;
+        let app = self.janela.application();
+        // Com os Ajustes ou uma pergunta na tela, a barra precisa ser vista.
+        let outra =
+            app.is_some_and(|app| app.windows().iter().filter(|j| j.is_visible()).count() > 1);
+        let exibir = modo == Modo::Topo || outra || {
+            match estado_no_gnome().await {
+                Some((coberta, mouse)) => modo.exibe(coberta, mouse),
+                None => true,
+            }
+        };
+        let pedidos = self.pedidos.get() + 1;
+        if exibir != self.recolhida.get() {
+            self.pedidos.set(pedidos.min(0));
+        } else if pedidos < FIRMEZA {
+            self.pedidos.set(pedidos);
+        } else {
+            self.recolher(!exibir);
+        }
+    }
+
     fn aparecer(self: &B) {
+        self.recolher(false);
+        self.pedidos.set(-FOLGA);
         if !self.janela.is_visible() {
             // Invisível até chegar ao lugar, para não aparecer pulando pela tela.
             self.janela.set_opacity(0.0);
@@ -276,6 +329,43 @@ impl Barra {
     }
 }
 
+async fn estado_no_gnome() -> Option<(bool, bool)> {
+    let barramento = gio::bus_get_future(gio::BusType::Session).await.ok()?;
+    barramento
+        .call_future(
+            Some("org.gnome.Shell"),
+            "/br/janela/Barra",
+            "br.janela.Barra",
+            "Estado",
+            None,
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            1000,
+        )
+        .await
+        .ok()?
+        .get()
+}
+
+/// O GNOME só carrega uma extensão recém-instalada na próxima vez que a pessoa entra no Ubuntu.
+fn ativar_extensao() {
+    let existe = gio::SettingsSchemaSource::default()
+        .is_some_and(|fonte| fonte.lookup("org.gnome.shell", true).is_some());
+    if !existe {
+        return;
+    }
+    let gnome = gio::Settings::new("org.gnome.shell");
+    let mut ativas: Vec<String> = gnome
+        .strv("enabled-extensions")
+        .iter()
+        .map(|e| e.to_string())
+        .collect();
+    if !ativas.iter().any(|e| e == EXTENSAO) {
+        ativas.push(EXTENSAO.into());
+        let _ = gnome.set_strv("enabled-extensions", ativas);
+    }
+}
+
 fn icone_e_nome(icone: &str, nome: &str) -> gtk::Box {
     let caixa = gtk::Box::new(gtk::Orientation::Vertical, 4);
     caixa.append(&gtk::Image::from_icon_name(icone));
@@ -323,6 +413,25 @@ fn regua(titulo: &str, (menor, maior): (f64, f64), valor: f64) -> (adw::ActionRo
     (linha, regua)
 }
 
+fn explicar_modo(linha: &adw::ComboRow, modo: Modo) {
+    linha.set_subtitle(match modo {
+        Modo::Topo => "Fica por cima de todas as janelas",
+        Modo::Janela => "Some quando há uma janela no lugar dela; passe o mouse ali para vê-la",
+        Modo::Mouse => "Passe o mouse no lugar dela para vê-la",
+    });
+    if modo == Modo::Topo {
+        return;
+    }
+    let linha = linha.downgrade();
+    glib::spawn_future_local(async move {
+        if estado_no_gnome().await.is_none()
+            && let Some(linha) = linha.upgrade()
+        {
+            linha.set_subtitle("Para começar a valer, saia da sua conta do Ubuntu e entre de novo");
+        }
+    });
+}
+
 /// Janela separada: precisa funcionar com a barra oculta.
 fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
     let atual = b.aparencia.get();
@@ -339,8 +448,17 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .subtitle("Puxe a borda direita da barra para mudar a largura")
         .active(atual.redimensionar)
         .build();
+    let nomes: Vec<&str> = Modo::TODOS.iter().map(|(_, nome)| *nome).collect();
+    let qual = |modo| Modo::TODOS.iter().position(|(m, _)| *m == modo);
+    let modo = adw::ComboRow::builder()
+        .title("Comportamento")
+        .model(&gtk::StringList::new(&nomes))
+        .selected(qual(atual.modo).unwrap_or(0) as u32)
+        .build();
+    explicar_modo(&modo, atual.modo);
     let grupo = adw::PreferencesGroup::new();
     grupo.add(&exibir);
+    grupo.add(&modo);
     grupo.add(&linha_tamanho);
     grupo.add(&linha_transparencia);
     grupo.add(&redimensionar);
@@ -367,7 +485,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
         .title(AJUSTES)
         .icon_name(ID)
         .default_width(620)
-        .default_height(420)
+        .default_height(490)
         .content(&conteudo)
         .build();
 
@@ -406,6 +524,18 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             b.vestir(nova);
         }
     });
+    modo.connect_selected_notify({
+        let b = b.clone();
+        move |linha| {
+            let mut nova = b.aparencia.get();
+            nova.modo = Modo::TODOS[linha.selected() as usize].0;
+            b.vestir(nova);
+            if nova.modo != Modo::Topo {
+                ativar_extensao();
+            }
+            explicar_modo(linha, nova.modo);
+        }
+    });
     zerar.connect_clicked({
         let b = b.clone();
         move |_| {
@@ -413,6 +543,7 @@ fn janela_de_ajustes(b: &B, app: &adw::Application) -> adw::ApplicationWindow {
             tamanho.set_value(padrao.tamanho);
             transparencia.set_value(padrao.transparencia);
             redimensionar.set_active(padrao.redimensionar);
+            modo.set_selected(0);
             // Por último, porque a largura não tem controle nesta janela.
             b.vestir(padrao);
             b.guardar();
@@ -510,6 +641,8 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         .css_classes(["barra"])
         .child(&gtk::WindowHandle::builder().child(&corpo).build())
         .build();
+    let opacidade = adw::PropertyAnimationTarget::new(&janela, "opacity");
+    let esmaecer = adw::TimedAnimation::new(&janela, 1.0, 0.0, 200, opacidade);
     let b = Rc::new(Barra {
         caminhos: caminhos.clone(),
         janela,
@@ -533,6 +666,9 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         lugar: Cell::default(),
         icone_visivel: Rc::default(),
         aparencia: Cell::default(),
+        recolhida: Cell::default(),
+        pedidos: Cell::default(),
+        esmaecer,
     });
     b.vestir(Aparencia::carregar(caminhos));
     b.permitir_puxar();
@@ -582,6 +718,17 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
         move || {
             b.medir();
             glib::ControlFlow::Continue
+        }
+    });
+    glib::spawn_future_local({
+        let b = b.clone();
+        async move {
+            loop {
+                glib::timeout_future(VIGIA).await;
+                if b.janela.is_visible() {
+                    b.vigiar().await;
+                }
+            }
         }
     });
     if let Some(barramento) = app.dbus_connection() {

@@ -32,7 +32,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.14.0_amd64.deb
+    sudo apt install ./windows_0.15.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -69,7 +69,8 @@ Os **cartões** no alto da janela mostram o processador, a memória, o disco e a
 **Barra flutuante**, no menu ⋯, fica por cima das outras janelas e mostra o processador, a memória e o disco do
 Windows. Arraste-a para onde quiser. **Ocultar** deixa só o ícone na barra superior do Ubuntu; clique nele para trazer
 a barra de volta. A engrenagem **Ajustes**, também no menu desse ícone, muda o tamanho e a transparência, exibe ou oculta
-a barra e zera a configuração. Para mudar a largura, puxe a borda direita. Na barra você também pode:
+a barra e zera a configuração. Em **Comportamento**, ela pode sumir quando outra janela ocupa o lugar dela e voltar ao
+passar o mouse ali; na primeira vez, saia da sua conta do Ubuntu e entre de novo. Para mudar a largura, puxe a borda direita. Na barra você também pode:
 
 - **Pausar**: congela o Windows, mas a memória continua ocupada. Abrir um programa já o faz continuar;
 - **Hibernar**: guarda tudo o que está aberto e desliga. Ao ligar, seus programas voltam como estavam. Mudanças de

@@ -1,0 +1,6 @@
+{
+  "uuid": "barra@janela",
+  "name": "Windows: barra flutuante",
+  "description": "Diz à barra flutuante do Windows se há uma janela em cima dela e se o mouse está ali. Serve para ocultá-la sozinha.",
+  "shell-version": ["50"]
+}

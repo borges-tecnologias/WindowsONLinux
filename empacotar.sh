@@ -27,6 +27,7 @@ for p in json.load(sys.stdin)["packages"]:
 ' > "$raiz/usr/share/doc/windows/copyright"
 install -Dm644 dados/br.janela.Janela.desktop -t "$raiz/usr/share/applications"
 install -Dm644 dados/br.janela.Janela.svg -t "$raiz/usr/share/icons/hicolor/scalable/apps"
+install -Dm644 dados/barra@janela/* -t "$raiz/usr/share/gnome-shell/extensions/barra@janela"
 install -d "$raiz/DEBIAN" "$raiz/debian"
 
 # dpkg-shlibdeps descobre as bibliotecas e exige um debian/control.

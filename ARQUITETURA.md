@@ -77,6 +77,10 @@ liga com `disable_s3`, e `garantir` acorda a que tiver sido ligada antes disso.
 ouviria que "outro usuário está conectado". Por isso `rdp::abrir` derruba antes o cliente do outro modo, com KILL, para
 não parecer que a pessoa fechou a janela. Ao fechar o Live, o app reconecta os programas que estavam abertos.
 
+**Ocultar a barra sozinha.** No Wayland, um programa não vê as janelas dos outros nem o mouse fora das suas. Quem
+responde é a extensão `dados/barra@janela`, pelo D-Bus do GNOME, com dois sim ou não: há janela em cima e o mouse está
+ali. Sem resposta, a barra fica na tela. Recolhida, ela continua aberta, transparente e sem receber cliques.
+
 **Barra flutuante e cartões.** Os dois usam `medidas.rs`. A barra roda em outro processo, pelo X11: no Wayland, o GNOME não deixa um programa ficar por cima nem
 escolher onde aparece. O ícone da barra superior é um StatusNotifierItem feito à mão em `bandeja.rs`, porque o GTK4 não
 tem um. O processador é medido pelo tempo que o QEMU gasta; a memória vem do `virtio-balloon`, e o disco, do agente do
