@@ -10,4 +10,7 @@
 2026-12-27: o Bloco de Notas abriu em janela própria pelo FreeRDP, sem ícone no Dock.
 Atalhos, ícones e senha no chaveiro foram adiantados da etapa 2; falta testá-los no Windows.
 
+Com os atalhos: senha pelo chaveiro e ícones extraídos, certo. Dois programas juntos: a conexão nova
+assume as janelas da anterior em alguns segundos, sem fechá-las, e cada uma mantém seu atalho.
+
 Resultados no Word: pendentes.

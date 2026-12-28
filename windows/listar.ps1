@@ -37,7 +37,7 @@ public static class Icones {
     }
 }
 '@
-    $daMicrosoft = @{ 'Microsoft.WindowsNotepad_*' = 'notepad.exe'; 'Microsoft.Paint_*' = 'mspaint.exe' }
+    $daMicrosoft = @{ 'Microsoft.WindowsNotepad_*' = 'notepad.exe'; 'Microsoft.Paint_*' = 'mspaint.exe'; 'Microsoft.OutlookForWindows_*' = 'olk.exe' }
     $lista = @()
     foreach ($item in (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items()) {
         $id = $item.Path
