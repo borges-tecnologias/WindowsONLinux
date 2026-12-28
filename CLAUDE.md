@@ -3,7 +3,8 @@
 Vale para Claude Code e OpenCode. O OpenCode lê este arquivo quando não existe um `AGENTS.md`; não crie
 um segundo arquivo com o mesmo conteúdo.
 
-`janela` mostra programas de uma VM Windows como janelas do Ubuntu. Leia `ARQUITETURA.md` antes de mudar
+`windows` mostra programas de uma VM Windows como janelas do Ubuntu. `janela` é só o nome interno de pastas e IDs.
+Leia `ARQUITETURA.md` antes de mudar
 `vm.rs`, `rdp.rs`, `dock.rs` ou os scripts de `windows/`.
 
 ## Comandos
@@ -12,7 +13,7 @@ um segundo arquivo com o mesmo conteúdo.
 cargo test                                      # não precisa de VM; usa qemu-img, xorriso e df
 cargo clippy --all-targets -- -D warnings       # precisa passar sem avisos
 cargo fmt
-cargo build                                     # `cargo test` não atualiza target/debug/janela
+cargo build                                     # `cargo test` não atualiza target/debug/windows
 ./empacotar.sh                                  # .deb em target/
 ```
 
@@ -22,16 +23,16 @@ extrair com `dpkg -x` e apontar `PKG_CONFIG_PATH` para eles.
 ## Nunca faça
 
 - Apagar, recriar ou sobrescrever `~/.local/share/janela`. É o Windows real do usuário, com Office ativado.
-- Matar o processo do QEMU nem usar `quit` por QMP. Use `janela desligar`.
+- Matar o processo do QEMU nem usar `quit` por QMP. Use `windows desligar`.
 - Desligar a VM durante uma atualização do Windows.
 - Pôr a senha em argumento, log, teste, commit ou configuração. Não peça a senha ao usuário: ele usa
-  `janela senha`. O PIN do Windows não funciona no RDP.
+  `windows senha`. O PIN do Windows não funciona no RDP.
 - Abrir portas fora de `127.0.0.1`.
 - Compartilhar a pasta pessoal inteira com o Windows.
 
 ## Antes de testar com o Windows real
 
-`janela abrir` e `janela atalhos` assumem a conexão e tiram da tela o que está aberto. Verifique primeiro
+`windows abrir`, `windows executar` e `windows atalhos` assumem a conexão e tiram da tela o que está aberto. Verifique primeiro
 se há programas em uso e, se houver, pergunte:
 
 ```bash
@@ -66,7 +67,7 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 | `xdg-mime query` mostra o LibreOffice | resposta errada; confira com `gio mime <tipo>` |
 | Acentos quebrados no PowerShell | o script precisa ser gravado com BOM |
 
-Para diagnosticar: `WLOG_LEVEL=INFO janela abrir notepad.exe`. Para ver a tela da VM sem interferir, use
+Para diagnosticar: `WLOG_LEVEL=INFO windows abrir notepad.exe`. Para ver a tela da VM sem interferir, use
 o comando `screendump` do QMP em `$XDG_RUNTIME_DIR/janela/qmp.sock`.
 
 ## Ao terminar uma mudança

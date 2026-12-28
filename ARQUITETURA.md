@@ -1,10 +1,10 @@
 # Arquitetura
 
-O `janela` é um único binário Rust que coordena programas prontos. Ele não emula hardware nem
+O `windows` é um único binário Rust que coordena programas prontos. Ele não emula hardware nem
 implementa RDP.
 
 ```
-atalho .desktop ─► janela abrir word doc.docx
+atalho .desktop ─► windows abrir word doc.docx
                       │
                       ├─ vm.rs ──► swtpm + QEMU/KVM ──► Windows Pro
                       │              controle por QMP        ▲
@@ -20,17 +20,17 @@ atalho .desktop ─► janela abrir word doc.docx
 | `src/main.rs` | linha de comando, notificação de erros, vigia de ociosidade |
 | `src/config.rs` | `Config` (TOML), validação, `Host`, `Caminhos` |
 | `src/qemu.rs` | monta os argumentos do QEMU e do swtpm; funções puras |
-| `src/preparo.rs` | cria disco e UEFI; gera a ISO JANELA |
+| `src/preparo.rs` | cria disco e UEFI; gera a ISO PREPARAR |
 | `src/vm.rs` | liga, desliga, estado, espera do RDP, trava de uso |
 | `src/rdp.rs` | argumentos do cliente RDP, senha, caminhos do Windows, códigos de saída |
 | `src/atalhos.rs` | lista programas, grava `.desktop`, associa tipos de arquivo |
 | `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
 | `src/disco.rs` | aumentar, copiar e snapshots |
-| `src/painel.rs` | app Janela: programas, estado, instalação e acesso aos Ajustes |
-| `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `janela ajustes` |
+| `src/painel.rs` | app Windows: programas, estado, instalação e acesso aos Ajustes |
+| `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `windows ajustes` |
 | `dados/` | ícone e `.desktop` do app |
 | `windows/preparar.ps1` | roda uma vez no Windows: ativa RDP, RemoteApp e firewall |
-| `windows/listar.ps1` | roda no Windows a cada `janela atalhos`: programas e ícones |
+| `windows/listar.ps1` | roda no Windows a cada `windows atalhos`: programas e ícones |
 | `empacotar.sh` | gera o `.deb` |
 
 Os scripts de `windows/` são embutidos no binário com `include_str!`.
@@ -38,21 +38,27 @@ Os scripts de `windows/` são embutidos no binário com `include_str!`.
 ## Fluxos
 
 **Instalar.** `criar_vm` reserva o disco com `create_new`, copia as variáveis UEFI e chama o `qemu-img`.
-Depois a VM liga com duas ISOs: a do Windows em `ide.0` e a JANELA em `ide.1`.
+Depois a VM liga com duas ISOs: a do Windows em `ide.0` e a PREPARAR em `ide.1`.
 
 **Abrir um programa.** Converte o arquivo para `\\tsclient\<pasta>\...`, liga a VM se preciso, espera uma
 resposta RDP real, busca a senha no chaveiro e inicia o `xfreerdp3` com a senha pela entrada padrão.
 Enquanto ele roda, `dock.rs` acompanha as janelas.
 
 **Atualizar atalhos.** Abre o PowerShell como RemoteApp, compartilhando só a pasta `troca`. O script grava
-`lista.json` e os PNGs ali. O `janela` valida tudo e escreve os `.desktop`.
+`lista.json` e os PNGs ali. O app valida tudo e escreve os `.desktop`.
 
 **Desligar quando ocioso.** Cada `abrir` mantém uma trava compartilhada em `uso.lock`. Ao terminar, inicia
 um processo que espera o prazo e só desliga se ninguém tiver a trava, ninguém tiver usado a VM nesse
 período e ela não estiver com `--tela`.
 
 **App gráfico.** Há uma instância só, com o ID `br.janela.Janela`. Ele abre cada programa num processo
-`janela abrir` separado, então fechar o app não fecha os programas.
+`windows abrir` separado, então fechar o app não fecha os programas.
+
+**Executar.** `rdp::executar` decide como abrir: `.exe` direto, `.msi` pelo `msiexec` e o resto pelo
+`explorer.exe`. `br.janela.Executar.desktop` recebe esses tipos com dois cliques.
+
+**Nome.** O app se chama Windows e o comando é `windows`. `janela` ficou como nome interno em pastas, IDs,
+classes e chaveiro: trocá-lo exigiria mover a VM e salvar a senha de novo.
 
 ## Arquivos em uso
 
@@ -61,7 +67,7 @@ período e ela não estiver com `--tela`.
 | `~/.config/janela/config.toml` | configuração |
 | `~/.local/share/janela/` | disco, `uefi-vars.fd`, `tpm/`, `preparo.iso`, `atalhos.json`, `icones/`, `troca/`, `swtpm.log` |
 | `$XDG_RUNTIME_DIR/janela/` | `qmp.sock`, `qemu.pid`, `uso.lock` |
-| `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Janela.desktop` (só sem o pacote) |
+| `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Executar.desktop`, `br.janela.Janela.desktop` (só sem o pacote) |
 | Chaveiro | senha, com o atributo `aplicativo=janela` |
 
 ## Decisões e motivos
@@ -91,7 +97,7 @@ usando as bibliotecas do IronRDP.
 - RDP e portas extras escutam só em `127.0.0.1`.
 - A senha nunca vai em argumento, log ou TOML.
 - O Windows é tratado como não confiável: nomes viram `id()` com `[a-z0-9-]`, ícones precisam ser PNG,
-  e o `.desktop` chama `janela abrir <id>`, nunca um comando vindo do Windows.
+  e o `.desktop` chama `windows abrir <id>`, nunca um comando vindo do Windows.
 - `caminho_windows` resolve links antes de verificar se o arquivo está numa pasta compartilhada.
 - O Windows pode ler e alterar tudo nas pastas compartilhadas. Não compartilhe a pasta pessoal inteira.
 - O certificado RDP usa confiança no primeiro uso (`/cert:tofu`).

@@ -1,6 +1,6 @@
 # Instruções: recriar, melhorar e compilar
 
-Passo a passo para mexer no `janela` com o Claude Code ou o OpenCode, mesmo sem programar.
+Passo a passo para mexer no app Windows com o Claude Code ou o OpenCode, mesmo sem programar.
 Para instalar e usar o programa, veja o [README.md](README.md).
 
 ## 1. Antes de começar
@@ -36,7 +36,7 @@ Os dois leem o `CLAUDE.md`, com as regras do projeto. Comece sempre com este ped
 > Leia o CLAUDE.md e o ARQUITETURA.md. Rode os testes e me diga se o projeto está funcionando antes de
 > mudar qualquer coisa.
 
-Nunca escreva sua senha ou PIN do Windows na conversa. Use `janela senha` no terminal.
+Nunca escreva sua senha ou PIN do Windows na conversa. Use `windows senha` no terminal.
 
 ## 3. Melhorar
 
@@ -47,7 +47,7 @@ Peça uma mudança por vez e diga como você vai saber que funcionou:
 
 Exemplos:
 
-> Crie o comando `janela backup <pasta>`, que copia a VM desligada e confere a cópia no final.
+> Crie o comando `windows backup <pasta>`, que copia a VM desligada e confere a cópia no final.
 
 > As janelas somem por alguns segundos quando abro outro programa. Estude uma conexão única, como o
 > ARQUITETURA.md sugere, e me apresente um plano antes de escrever código.
@@ -56,7 +56,7 @@ Para corrigir um erro, copie a mensagem inteira. Se for de conexão, mande a sa�
 conferir que não há dados pessoais nela:
 
 ```bash
-WLOG_LEVEL=INFO janela abrir notepad.exe
+WLOG_LEVEL=INFO windows abrir notepad.exe
 ```
 
 ## 4. Compilar e gerar o instalador
@@ -64,15 +64,15 @@ WLOG_LEVEL=INFO janela abrir notepad.exe
 ```bash
 cargo test
 ./empacotar.sh
-sudo apt install ./target/janela_0.2.0_amd64.deb
-janela
+sudo apt install ./target/windows_0.3.0_amd64.deb
+windows
 ```
 
-O último comando abre o app e atualiza os atalhos. Troque `0.2.0` pela versão gerada.
+O último comando abre o app e atualiza os atalhos. Troque `0.3.0` pela versão gerada.
 
 Para lançar uma versão nova, peça:
 
-> Prepare a versão 0.3.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
+> Prepare a versão 0.4.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
 
 ## 5. Salvar a senha, testar e criar os atalhos
 
@@ -80,16 +80,16 @@ Faça isto depois de instalar o Windows e executar o `preparar.cmd`, como explic
 Siga a ordem: os atalhos dependem da senha e da conexão.
 
 1. **Informe o usuário do Windows.** Rode o comando e preencha o campo em **Integração**.
-   No app Janela, os Ajustes ficam na engrenagem:
+   No app Windows, os Ajustes ficam na engrenagem:
 
    ```bash
-   janela ajustes
+   windows ajustes
    ```
 
 2. **Salve a senha.** Digite o comando exatamente assim, sem pôr a senha nele:
 
    ```bash
-   janela senha
+   windows senha
    ```
 
    Ele pergunta a senha em seguida, e nada aparece enquanto você digita. Use a senha da conta do Windows,
@@ -98,7 +98,7 @@ Siga a ordem: os atalhos dependem da senha e da conexão.
 3. **Teste a conexão** com o Bloco de Notas:
 
    ```bash
-   janela abrir --cliente freerdp notepad.exe
+   windows abrir --cliente freerdp notepad.exe
    ```
 
    Ele deve abrir em janela própria, sem pedir senha. O `--cliente freerdp` é opcional, porque já é o padrão.
@@ -106,7 +106,7 @@ Siga a ordem: os atalhos dependem da senha e da conexão.
 4. **Crie os atalhos.** Feche antes os programas do Windows, porque o comando tira as janelas da tela:
 
    ```bash
-   janela atalhos
+   windows atalhos
    ```
 
    Pode levar até 2 minutos. No fim, ele mostra a lista criada, e os programas aparecem no menu do Ubuntu.
@@ -115,13 +115,13 @@ Siga a ordem: os atalhos dependem da senha e da conexão.
 5. **Abra pelo atalho**, no menu do Ubuntu ou no terminal:
 
    ```bash
-   janela abrir word
+   windows abrir word
    ```
 
 | Se aparecer | Faça |
 |---|---|
-| "senha do Windows não salva" | `janela senha` |
-| "o Windows recusou o usuário ou a senha" | confira o usuário nos Ajustes e rode `janela senha` |
+| "senha do Windows não salva" | `windows senha` |
+| "o Windows recusou o usuário ou a senha" | confira o usuário nos Ajustes e rode `windows senha` |
 | "o Windows não aceitou a conexão" | espere: o Windows pode estar se atualizando |
 | "falta o secret-tool" | `sudo apt install libsecret-tools` |
 
@@ -130,7 +130,7 @@ Siga a ordem: os atalhos dependem da senha e da conexão.
 Só o Ubuntu 26.04 em Intel/AMD de 64 bits foi testado. Trabalhe **no computador de destino**, com uma cópia
 do projeto:
 
-> Quero que o janela funcione no [sistema e versão]. Siga "Levar para outro sistema" do ARQUITETURA.md.
+> Quero que este app funcione no [sistema e versão]. Siga "Levar para outro sistema" do ARQUITETURA.md.
 > Verifique neste computador os nomes dos pacotes e os caminhos reais, sem supor. Mostre o que precisa
 > mudar antes de alterar o código e mantenha o Ubuntu funcionando.
 
@@ -146,7 +146,7 @@ do projeto:
 Se você perdeu o código, mas tem os documentos, crie uma pasta vazia, ponha nela `CLAUDE.md`,
 `ARQUITETURA.md`, `README.md` e a pasta `docs`, e peça:
 
-> Recrie o janela a partir do CLAUDE.md, do ARQUITETURA.md e do README.md. Siga a ordem de "Recriar do
+> Recrie este app a partir do CLAUDE.md, do ARQUITETURA.md e do README.md. Siga a ordem de "Recriar do
 > zero", uma etapa por vez, com testes. Pare no fim de cada etapa e me mostre o resultado.
 
 O resultado terá o mesmo comportamento, mas não o mesmo código. Se já existir uma VM em
@@ -162,7 +162,7 @@ Depois de qualquer mudança, teste no Windows real, com um documento sem import�
 - [ ] Copiar e colar funciona nos dois sentidos.
 - [ ] O documento salvo aparece no Ubuntu.
 - [ ] Dois programas ficam abertos ao mesmo tempo.
-- [ ] `janela desligar` termina, e o Windows liga normalmente depois.
+- [ ] `windows desligar` termina, e o Windows liga normalmente depois.
 
 ## 9. Voltar atrás
 

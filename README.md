@@ -1,9 +1,9 @@
-# janela
+# Windows
 
 Programas do Windows em janelas próprias no Ubuntu, com atalho e ícone no menu.
 
 O Windows roda numa máquina virtual (VM) QEMU/KVM e cada programa aparece no GNOME por RDP.
-O `janela` não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
+O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Requisitos
 
@@ -14,7 +14,7 @@ O `janela` não inclui o Windows nem o Office: você usa sua ISO e suas licença
 
 ## Instalar
 
-    sudo apt install ./janela_0.2.0_amd64.deb
+    sudo apt install ./windows_0.3.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -22,20 +22,32 @@ O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
 1. Crie a VM e instale o Windows Pro na janela que abrir:
 
-       janela instalar ~/Downloads/Win11.iso
+       windows instalar ~/Downloads/Win11.iso
 
    Pressione uma tecla no primeiro início. Nos reinícios seguintes, não pressione nada.
 2. Use no Windows uma conta **com senha**. Só o PIN não serve para a conexão.
-3. No Windows, abra a unidade **JANELA** e execute `preparar.cmd` como administrador. Reinicie.
-4. No Ubuntu, abra `janela ajustes` e preencha o usuário em **Integração**.
-5. Guarde a senha no chaveiro com `janela senha`.
-6. Instale seus programas no Windows, feche-os e rode `janela atalhos`.
+3. No Windows, abra a unidade **PREPARAR** e execute `preparar.cmd` como administrador. Reinicie.
+4. No Ubuntu, abra `windows ajustes` e preencha o usuário em **Integração**.
+5. Guarde a senha no chaveiro com `windows senha`.
+6. Instale seus programas no Windows, feche-os e rode `windows atalhos`.
 
-## O app Janela
+## O app Windows
 
-Abra **Janela** no menu do Ubuntu ou rode `janela`. Nele você abre os programas, liga e desliga o Windows
+Abra **Windows** no menu do Ubuntu ou rode `windows`. Nele você abre os programas, liga e desliga o Windows
 e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela procura programas novos e mostra a área de
 trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a partir da ISO.
+
+O botão **Executar…** abre um programa pelo caminho: `C:\Pasta\programa.exe`, `notepad.exe` ou um arquivo
+do Ubuntu que esteja numa pasta compartilhada.
+
+## Arquivos do Windows
+
+Com dois cliques, `.exe`, `.msi`, `.msix`, `.appx`, `.bat`, `.reg`, `.vbs` e `.lnk` abrem no Windows. Outros
+programas, como o Winebottle, continuam em **Abrir com**. O arquivo precisa estar numa pasta compartilhada;
+veja **Integração** nos Ajustes. Para desligar um tipo, use a mesma página. `.cmd`, `.com` e `.ps1` são
+texto comum para o Ubuntu: abra-os pelo **Executar…**.
+
+Um programa executado assim tem acesso às pastas compartilhadas. Só abra arquivos em que você confia.
 
 ## Comandos
 
@@ -43,17 +55,18 @@ Tudo também funciona pelo terminal.
 
 | Comando | O que faz |
 |---|---|
-| `janela` | abre o app |
-| `janela instalar <ISO>` | cria a VM e abre o instalador do Windows |
-| `janela iniciar` | liga a VM |
-| `janela iniciar --tela` | liga mostrando a área de trabalho |
-| `janela iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
-| `janela abrir <programa> [arquivo]` | abre um atalho (`word`) ou programa (`notepad.exe`) |
-| `janela atalhos` | atualiza os atalhos com os programas do Windows |
-| `janela senha` | guarda a senha do Windows no chaveiro |
-| `janela ajustes` | abre as configurações |
-| `janela desligar` | pede ao Windows que desligue |
-| `janela estado` | diz se a VM está ligada |
+| `windows` | abre o app |
+| `windows instalar <ISO>` | cria a VM e abre o instalador do Windows |
+| `windows iniciar` | liga a VM |
+| `windows iniciar --tela` | liga mostrando a área de trabalho |
+| `windows iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
+| `windows abrir <programa> [arquivo]` | abre um atalho (`word`) ou programa (`notepad.exe`) |
+| `windows executar <arquivo ou caminho>` | executa um `.exe`, `.msi` ou outro arquivo no Windows |
+| `windows atalhos` | atualiza os atalhos com os programas do Windows |
+| `windows senha` | guarda a senha do Windows no chaveiro |
+| `windows ajustes` | abre as configurações |
+| `windows desligar` | pede ao Windows que desligue |
+| `windows estado` | diz se a VM está ligada |
 
 Arquivos `.docx`, `.doc`, `.xlsx` e `.xls` abrem no Office com dois cliques. Eles precisam estar numa
 pasta compartilhada: Documentos e Downloads, por padrão.
@@ -81,10 +94,10 @@ disco de lugar nos Ajustes, copie-o também. Desinstalar o pacote não apaga a V
 | Sintoma | O que fazer |
 |---|---|
 | "o Windows não aceitou a conexão" | O Windows pode estar se atualizando. Espere sem desligar a VM. |
-| "o Windows recusou o usuário ou a senha" | Rode `janela senha`. Use a senha da conta, não o PIN. |
+| "o Windows recusou o usuário ou a senha" | Rode `windows senha`. Use a senha da conta, não o PIN. |
 | Nada abre depois de mudar a porta | Desligue e ligue o Windows. |
-| Preciso ver a tela do Windows | `janela desligar` e depois `janela iniciar --tela`. |
-| Outro erro de conexão | `WLOG_LEVEL=INFO janela abrir notepad.exe` mostra o log. |
+| Preciso ver a tela do Windows | `windows desligar` e depois `windows iniciar --tela`. |
+| Outro erro de conexão | `WLOG_LEVEL=INFO windows abrir notepad.exe` mostra o log. |
 
 ## Compilar
 

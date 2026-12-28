@@ -5,6 +5,18 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.3.0 - 2026-12-27
+
+### Adicionado
+
+- Botão **Executar…** e comando `windows executar`, para abrir um programa pelo caminho.
+- `.exe`, `.msi`, `.msix`, `.appx`, `.bat`, `.reg`, `.vbs` e `.lnk` abrem no Windows com dois cliques.
+
+### Mudado
+
+- O app agora se chama Windows, e o comando `janela` virou `windows`. A VM, a configuração e a senha
+  continuam no mesmo lugar.
+
 ## 0.2.0 - 2026-12-27
 
 ### Adicionado
