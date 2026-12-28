@@ -26,7 +26,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.12.0_amd64.deb
+    sudo apt install ./windows_0.13.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -57,6 +57,19 @@ Para esconder algum, use **Aplicativos** nos Ajustes.
 **Modo Live**, no menu ⋯, mostra a área de trabalho inteira do Windows, em janela ou em tela cheia, sem desligar
 nada. Ctrl+Alt+Enter alterna entre as duas. Os programas abertos no Ubuntu somem enquanto ele está aberto e voltam
 quando você o fecha. O que você abrir dentro dele continua lá para a próxima vez, até o Windows desligar.
+
+Os **cartões** no alto da janela mostram o processador, a memória, o disco e a situação do Windows, em tempo real.
+
+**Barra flutuante**, no menu ⋯, fica por cima das outras janelas e mostra o processador, a memória e o disco do
+Windows. Arraste-a para onde quiser. **Ocultar** deixa só o ícone na barra superior do Ubuntu; clique nele para trazer
+a barra de volta. Nela você também pode:
+
+- **Pausar**: congela o Windows, mas a memória continua ocupada. Abrir um programa já o faz continuar;
+- **Hibernar**: guarda tudo o que está aberto e desliga. Ao ligar, seus programas voltam como estavam. Mudanças de
+  processador e memória nos Ajustes esperam a próxima vez que você o desligar;
+- **Reiniciar**, **Desligar** e ir para o **Modo Live**.
+
+A memória, o disco e a hibernação precisam do `virtio-win-guest-tools.exe`, da ISO dos drivers, instalado no Windows.
 
 O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.
 
@@ -119,6 +132,7 @@ Tudo também funciona pelo terminal.
 | `windows importar <arquivo>` | restaura um backup e guarda o Windows atual |
 | `windows iniciar` | liga a VM |
 | `windows live` | mostra a área de trabalho sem desligar; `--tela-cheia` ocupa a tela toda |
+| `windows barra` | mostra a barra flutuante |
 | `windows iniciar --tela` | liga mostrando a área de trabalho |
 | `windows iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
 | `windows abrir <programa> [arquivo]` | abre um atalho (`word`) ou programa (`notepad.exe`) |

@@ -2,7 +2,7 @@
 use crate::ajustes::{self, dialogo, segundo_plano};
 use crate::backup::{Andamento, Avisar, Cancelado};
 use crate::config::{Caminhos, Config, Host, Tema, home};
-use crate::{atalhos, atualizacao, rdp, tema, vm};
+use crate::{atalhos, atualizacao, cartoes, rdp, tema, vm};
 use adw::prelude::*;
 use adw::{gdk, gio, glib, gtk};
 use anyhow::{Context, Result};
@@ -139,6 +139,7 @@ impl Painel {
             ("exportar", instalada),
             ("live", instalada),
             ("live-cheia", instalada),
+            ("barra", instalada),
         ] {
             if let Some(acao) = self
                 .janela
@@ -244,6 +245,12 @@ impl Painel {
         match abrir_separado(argumentos) {
             Ok(()) => self.avisar("Abrindo o Modo Live… Ctrl+Alt+Enter alterna a tela cheia"),
             Err(erro) => self.avisar(&format!("{erro:#}")),
+        }
+    }
+
+    fn abrir_barra(&self) {
+        if let Err(erro) = abrir_separado(&["barra"]) {
+            self.avisar(&format!("{erro:#}"));
         }
     }
 
@@ -606,7 +613,7 @@ pub fn seletor(titulo: &str, tipo: &str, extensao: &str) -> gtk::FileDialog {
 }
 
 /// Outro processo, para o programa continuar aberto se esta janela fechar.
-fn abrir_separado(argumentos: &[&str]) -> Result<()> {
+pub fn abrir_separado(argumentos: &[&str]) -> Result<()> {
     let mut filho = Command::new(crate::config::programa()?)
         .args(argumentos)
         .stdin(Stdio::null())
@@ -653,6 +660,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .margin_start(24)
         .margin_end(24)
         .build();
+    lista.append(&cartoes::criar(&caminhos));
     let grupos = [("Windows", "ferramentas", 3), ("Programas", "programas", 8)].map(
         |(titulo, classe, colunas)| {
             let titulo = gtk::Label::builder()
@@ -711,6 +719,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     live.append(Some("Em janela"), Some("win.live"));
     live.append(Some("Em tela cheia"), Some("win.live-cheia"));
     menu.append_submenu(Some("Modo Live"), &live);
+    menu.append(Some("Barra flutuante"), Some("win.barra"));
     menu.append(Some("Mostrar a área de trabalho"), Some("win.tela"));
     for (rotulo, acao) in [
         ("Instalar Windows…", "win.instalar"),
@@ -919,6 +928,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         ("atualizar", ao(|p| p.atualizar_app())),
         ("live", ao(|p| p.live(&["live"]))),
         ("live-cheia", ao(|p| p.live(&["live", "--tela-cheia"]))),
+        ("barra", ao(|p| p.abrir_barra())),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
         ("instalar", ao(|p| p.instalar())),
         ("reparar", ao(|p| p.mostrar_pagina(Some("reparar")))),

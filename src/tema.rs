@@ -86,7 +86,49 @@ fn css(tema: Tema) -> String {
             min-width: 8px; min-height: 8px; border-radius: 4px; background: alpha({texto}, 0.4);
         }}
         .painel .luz.ligada {{ background: {ligado}; }}
-        .painel button.cortar, .painel button.cortar image {{ color: {desligar}; }}"
+        .painel button.cortar, .painel button.cortar image {{ color: {desligar}; }}
+        .painel .cartao {{
+            padding: 16px 18px; border-radius: 16px; box-shadow: inset 0 0 0 1px {borda};
+            background: linear-gradient(to bottom right, mix({cartao}, var(--tom), 0.16), {cartao} 60%);
+        }}
+        .cartao.processador {{ --tom: #4a90e2; }}
+        .cartao.memoria {{ --tom: #a06be0; }}
+        .cartao.disco {{ --tom: #e39a2d; }}
+        .cartao.sistema {{ --tom: {ligado}; }}
+        .cartao .simbolo {{
+            padding: 8px; border-radius: 10px; color: var(--tom); background: alpha(var(--tom), 0.18);
+        }}
+        .cartao .nome {{ font-weight: 600; opacity: 0.8; }}
+        .cartao .valor {{ font-size: 26px; font-weight: 700; }}
+        .cartao .detalhe {{ font-size: 13px; opacity: 0.75; }}
+        .cartao .grafico {{ color: var(--tom); }}
+        .cartao progressbar trough {{
+            min-height: 6px; border-radius: 3px; background: alpha({texto}, 0.14);
+        }}
+        .cartao progressbar progress {{
+            min-height: 6px; border-radius: 3px; background: var(--tom);
+        }}
+        window.barra {{ background: transparent; }}
+        .barra .corpo {{
+            padding: 10px 14px 10px 20px; border-radius: 18px;
+            background: alpha({fundo}, 0.82); border: 1px solid alpha({texto}, 0.14);
+        }}
+        .barra label {{ color: {texto}; font-size: 13px; }}
+        .barra .titulo {{ opacity: 0.7; }}
+        .barra .grafico {{ color: {ligado}; }}
+        .barra progressbar trough {{
+            min-height: 4px; border-radius: 2px; background: alpha({texto}, 0.18);
+        }}
+        .barra progressbar progress {{
+            min-height: 4px; border-radius: 2px; background: {ligado};
+        }}
+        .barra .luz {{
+            min-width: 8px; min-height: 8px; border-radius: 4px; background: alpha({texto}, 0.4);
+        }}
+        .barra .luz.ligada {{ background: {ligado}; }}
+        .barra .luz.pausada {{ background: #e5a50a; }}
+        .barra button {{ padding: 6px 8px; border-radius: 10px; color: {texto}; }}
+        .barra button label {{ font-size: 11px; }}"
     )
 }
 

@@ -77,6 +77,13 @@ liga com `disable_s3`, e `garantir` acorda a que tiver sido ligada antes disso.
 ouviria que "outro usuário está conectado". Por isso `rdp::abrir` derruba antes o cliente do outro modo, com KILL, para
 não parecer que a pessoa fechou a janela. Ao fechar o Live, o app reconecta os programas que estavam abertos.
 
+**Barra flutuante e cartões.** Os dois usam `medidas.rs`. A barra roda em outro processo, pelo X11: no Wayland, o GNOME não deixa um programa ficar por cima nem
+escolher onde aparece. O ícone da barra superior é um StatusNotifierItem feito à mão em `bandeja.rs`, porque o GTK4 não
+tem um. O processador é medido pelo tempo que o QEMU gasta; a memória vem do `virtio-balloon`, e o disco, do agente do
+QEMU no Windows, por um socket na pasta privada do usuário. **Hibernar** usa esse agente, e não o `savevm` do QEMU, que
+não aceita a memória do UEFI em formato raw. Se a memória ou os processadores mudarem, o Windows hibernado perde o
+que estava aberto; por isso `pecas.json` guarda os da hibernação para a próxima ligação. `vm::acordar` continua uma VM pausada e acerta o relógio do Windows.
+
 **Desligamento.** O botão de energia da VM (`system_powerdown`) faz o que o Windows decidir: com a tela apagada, só a
 acende. E o `shutdown.exe` espera calado por um programa aberto, recusa com duas sessões, ou perde documentos com `/f`.
 Por isso `windows/desligar.ps1` fecha cada programa como o X da janela, encerra a sessão do Live e só então desliga. O

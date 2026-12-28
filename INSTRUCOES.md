@@ -64,11 +64,11 @@ WLOG_LEVEL=INFO windows abrir notepad.exe
 ```bash
 cargo test
 ./empacotar.sh
-sudo apt install ./target/windows_0.12.0_amd64.deb
+sudo apt install ./target/windows_0.13.0_amd64.deb
 windows
 ```
 
-O último comando abre o app e atualiza os atalhos. Troque `0.12.0` pela versão gerada.
+O último comando abre o app e atualiza os atalhos. Troque `0.13.0` pela versão gerada.
 
 Para lançar uma versão nova, peça:
 

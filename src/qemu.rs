@@ -27,6 +27,10 @@ pub fn socket_tpm(p: &Caminhos) -> PathBuf {
     p.dados.join("tpm/swtpm.sock")
 }
 
+pub fn socket_agente(p: &Caminhos) -> PathBuf {
+    p.runtime.join("qga.sock")
+}
+
 pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsString> {
     let mut a: Vec<OsString> = Vec::new();
     let mut opt = |nome: &str, valor: &OsStr| {
@@ -109,6 +113,18 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
         opt!("-tpmdev", "emulator,id=tpm0,chardev=chrtpm");
         opt!("-device", "tpm-crb,tpmdev=tpm0");
     }
+
+    // Por aqui o Windows informa disco e memória, acerta o relógio e hiberna.
+    opt!("-device", "virtio-serial-pci");
+    opt(
+        "-chardev",
+        &com_caminho("socket,id=qga,server=on,wait=off,path=", &socket_agente(p)),
+    );
+    opt!(
+        "-device",
+        "virtserialport,chardev=qga,name=org.qemu.guest_agent.0"
+    );
+    opt!("-device", "virtio-balloon-pci,id=balao");
 
     opt(
         "-chardev",

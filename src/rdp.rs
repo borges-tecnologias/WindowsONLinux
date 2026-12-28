@@ -94,11 +94,13 @@ pub fn win_r() -> Result<String> {
     Ok(powershell(&script.replace("CODIGO", &codigo()?)))
 }
 
-/// Argumentos do `conhost.exe` para desligar o Windows. Sem `fechar_live`, desiste se o Modo Live foi usado.
-pub fn desligar(fechar_live: bool) -> String {
+/// Argumentos do `conhost.exe` para desligar ou reiniciar o Windows. Sem `fechar_live`, desiste se o Modo Live
+/// foi usado.
+pub fn desligar(fechar_live: bool, reiniciar: bool) -> String {
     let script = include_str!("../windows/desligar.ps1");
     let valor = if fechar_live { "$true" } else { "$false" };
-    powershell(&script.replace("$FECHAR_LIVE", valor))
+    let acao = if reiniciar { "/r" } else { "/s" };
+    powershell(&script.replace("$FECHAR_LIVE", valor).replace("$ACAO", acao))
 }
 
 /// Diferente a cada abertura: é como o Windows reconhece uma repetição.
@@ -265,13 +267,18 @@ pub fn conectados(procurado: Modo) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Desconecta o outro modo, sem fechar nada no Windows. Senão ele pergunta se pode desconectar "outro usuário".
+/// Senão o Windows pergunta se pode desconectar "outro usuário".
 fn soltar(novo: Modo) -> Result<()> {
     let outro = match novo {
         Modo::Programas => Modo::Live,
         Modo::Live => Modo::Programas,
     };
-    let clientes = conectados(outro);
+    desconectar(outro)
+}
+
+/// Fecha as conexões deste modo, sem fechar nada no Windows.
+pub fn desconectar(modo: Modo) -> Result<()> {
+    let clientes = conectados(modo);
     if clientes.is_empty() {
         return Ok(());
     }
@@ -279,7 +286,7 @@ fn soltar(novo: Modo) -> Result<()> {
     // KILL, porque com TERM ele sairia como se a pessoa tivesse fechado a janela.
     Command::new("kill").arg("-KILL").args(pids).status()?;
     let fim = Instant::now() + Duration::from_secs(5);
-    while !conectados(outro).is_empty() && Instant::now() < fim {
+    while !conectados(modo).is_empty() && Instant::now() < fim {
         sleep(Duration::from_millis(100));
     }
     // O Windows leva um instante para notar.

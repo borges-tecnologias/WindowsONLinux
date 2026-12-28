@@ -5,7 +5,9 @@ use std::process::{Child, ExitStatus};
 use std::thread::sleep;
 use std::time::Duration;
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, PropMode, Window};
+use x11rb::protocol::xproto::{
+    AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, PropMode, Window,
+};
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
@@ -56,14 +58,26 @@ impl Dock {
             .value)
     }
 
-    /// Devolve se há uma janela de tela inteira, fora do modo de janelas separadas.
-    fn corrigir(&self, nomes: &[String]) -> Result<bool> {
-        let janelas = self
+    fn janelas(&self) -> Result<Vec<Window>> {
+        let lista = self
             .x
             .get_property(false, self.raiz, self.lista, AtomEnum::WINDOW, 0, 4096)?
             .reply()?;
+        Ok(lista.value32().into_iter().flatten().collect())
+    }
+
+    fn achar(&self, titulo: &str) -> Result<Option<Window>> {
+        let tem = |j: &Window| {
+            self.ler(*j, self.titulo, self.utf8)
+                .is_ok_and(|t| t == titulo.as_bytes())
+        };
+        Ok(self.janelas()?.into_iter().find(tem))
+    }
+
+    /// Devolve se há uma janela de tela inteira, fora do modo de janelas separadas.
+    fn corrigir(&self, nomes: &[String]) -> Result<bool> {
         let mut tela_inteira = false;
-        for janela in janelas.value32().into_iter().flatten() {
+        for janela in self.janelas()? {
             // A janela pode fechar durante a leitura.
             tela_inteira |= self.corrigir_janela(janela, nomes).unwrap_or(false);
         }
@@ -91,6 +105,47 @@ impl Dock {
         }
         Ok(false)
     }
+}
+
+/// Põe a janela por cima de todas, em todas as áreas de trabalho e fora do Dock. `false` se ela ainda não apareceu.
+pub fn flutuar(titulo: &str, lugar: Option<(i32, i32)>) -> Result<bool> {
+    let dock = Dock::conectar()?;
+    let Some(janela) = dock.achar(titulo)? else {
+        return Ok(false);
+    };
+    let atomo = |nome: &str| {
+        let pedido = dock.x.intern_atom(false, nome.as_bytes())?;
+        Ok::<_, anyhow::Error>(pedido.reply()?.atom)
+    };
+    let estado = atomo("_NET_WM_STATE")?;
+    for (um, outro) in [("ABOVE", "STICKY"), ("SKIP_TASKBAR", "SKIP_PAGER")] {
+        let um = atomo(&format!("_NET_WM_STATE_{um}"))?;
+        let outro = atomo(&format!("_NET_WM_STATE_{outro}"))?;
+        // 1: acrescentar; o último 1 diz que o pedido vem de um programa comum.
+        let pedido = ClientMessageEvent::new(32, janela, estado, [1, um, outro, 1, 0]);
+        let mascara = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
+        dock.x.send_event(false, dock.raiz, mascara, pedido)?;
+    }
+    if let Some((x, y)) = lugar {
+        let lugar = ConfigureWindowAux::new().x(x).y(y);
+        dock.x.configure_window(janela, &lugar)?;
+    }
+    // Espera o servidor receber tudo antes de fechar a conexão.
+    dock.x.get_input_focus()?.reply()?;
+    Ok(true)
+}
+
+/// Onde a janela está na tela.
+pub fn lugar(titulo: &str) -> Result<Option<(i32, i32)>> {
+    let dock = Dock::conectar()?;
+    let Some(janela) = dock.achar(titulo)? else {
+        return Ok(None);
+    };
+    let canto = dock
+        .x
+        .translate_coordinates(janela, dock.raiz, 0, 0)?
+        .reply()?;
+    Ok(Some((canto.dst_x.into(), canto.dst_y.into())))
 }
 
 /// Percebe o fim de um pedido de administrador, que ocupa a tela inteira.

@@ -73,6 +73,7 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 | Programa abre de novo após o pedido de administrador | o FreeRDP repete o `/app`; use `rdp::abrir_uma_vez` |
 | Janelas pretas após o pedido de administrador | o FreeRDP não as redesenha; `abrir_janela` reconecta |
 | Porta aberta e estado `suspended` no QMP | o Windows suspendeu; `system_wakeup` no QMP o acorda |
+| Barra sem memória nem disco | VM ligada antes da 0.13.0, ou Windows sem o virtio-win-guest-tools |
 | Acentos quebrados no PowerShell | o script precisa ser gravado com BOM |
 
 Para diagnosticar: `WLOG_LEVEL=INFO windows abrir notepad.exe`. Para ver a tela da VM sem interferir, use

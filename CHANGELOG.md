@@ -5,6 +5,14 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.13.0 - 2026-12-28
+
+### Adicionado
+
+- **Cartões** na janela principal com processador, memória, disco C: e sistema do Windows, atualizados a cada 2 segundos.
+- **Barra flutuante** no menu ⋯: gráfico do processador, memória e disco do Windows, com Pausar, Hibernar, Reiniciar,
+  Desligar e Modo Live. **Ocultar** a deixa como um ícone na barra superior do Ubuntu.
+
 ## 0.12.0 - 2026-12-28
 
 ### Adicionado

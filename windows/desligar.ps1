@@ -15,7 +15,7 @@ foreach ($i in 1..120) {
     }
     if (-not $abertos) {
         $live | ForEach-Object { logoff.exe $_ }
-        shutdown.exe /s /f /t 0
+        shutdown.exe $ACAO /f /t 0
         exit
     }
     foreach ($a in $abertos) {

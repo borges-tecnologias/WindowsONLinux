@@ -2,9 +2,13 @@ mod ajustes;
 mod atalhos;
 mod atualizacao;
 mod backup;
+mod bandeja;
+mod barra;
+mod cartoes;
 mod config;
 mod disco;
 mod dock;
+mod medidas;
 mod painel;
 mod preparo;
 mod qemu;
@@ -69,6 +73,8 @@ enum Comando {
         #[arg(long)]
         tela_cheia: bool,
     },
+    /// Mostra a barra flutuante, com o uso do Windows e os controles
+    Barra,
     /// Escolhe um programa navegando pelas pastas do Windows
     Procurar,
     /// Cria no Ubuntu os atalhos dos programas do Windows
@@ -112,7 +118,7 @@ pub fn instalar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
 /// Desliga por dentro do Windows. O botão da VM fica de reserva, porque o Windows pode só suspender com ele.
 pub fn desligar(c: &Config, p: &Caminhos, fechar_live: bool) -> Result<()> {
     if vm::acordar(p).is_ok()
-        && let Ok(mut filho) = pedir_desligamento(c, fechar_live)
+        && let Ok(mut filho) = pedir_desligamento(c, fechar_live, false)
     {
         let fim = Instant::now() + Duration::from_secs(80);
         while Instant::now() < fim {
@@ -131,18 +137,53 @@ pub fn desligar(c: &Config, p: &Caminhos, fechar_live: bool) -> Result<()> {
         }
         // A conexão continua: é nela que está o programa à espera de resposta.
         std::thread::spawn(move || filho.wait());
-        anyhow::bail!(
-            "o Windows não desligou: há um programa aberto. Salve, feche e tente de novo"
-        );
+        anyhow::bail!(PROGRAMA_ABERTO);
     }
     vm::desligar(p, Duration::from_secs(120))
 }
 
-fn pedir_desligamento(c: &Config, fechar_live: bool) -> Result<std::process::Child> {
+const PROGRAMA_ABERTO: &str =
+    "o Windows não desligou: há um programa aberto. Salve, feche e tente de novo";
+
+/// Fecha os programas como `desligar` e volta quando o Windows ligar de novo.
+pub fn reiniciar(c: &Config, p: &Caminhos) -> Result<()> {
+    vm::acordar(p)?;
+    let mut filho = pedir_desligamento(c, true, true)?;
+    let fim = Instant::now() + Duration::from_secs(80);
+    let status = loop {
+        if let Some(status) = filho.try_wait()? {
+            break status;
+        }
+        if Instant::now() >= fim {
+            std::thread::spawn(move || filho.wait());
+            anyhow::bail!(PROGRAMA_ABERTO);
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    };
+    rdp::conferir(status)?;
+    // A conexão cai antes de o Windows parar de responder.
+    std::thread::sleep(Duration::from_secs(5));
+    vm::esperar_rdp(c.rdp_porta, Duration::from_secs(180))
+}
+
+/// Os programas continuam abertos no Windows, e as janelas voltam com o primeiro que for aberto.
+pub fn hibernar(p: &Caminhos) -> Result<()> {
+    vm::acordar(p)?;
+    vm::agente_responde(p)?;
+    rdp::desconectar(rdp::Modo::Programas)?;
+    rdp::desconectar(rdp::Modo::Live)?;
+    vm::hibernar(p)
+}
+
+fn pedir_desligamento(
+    c: &Config,
+    fechar_live: bool,
+    reiniciar: bool,
+) -> Result<std::process::Child> {
     anyhow::ensure!(rdp::senha_salva().is_some(), "senha não salva");
     vm::esperar_rdp(c.rdp_porta, Duration::from_secs(10))?;
     let cliente = rdp::Cliente::Freerdp;
-    let pedido = rdp::desligar(fechar_live);
+    let pedido = rdp::desligar(fechar_live, reiniciar);
     let comando = rdp::comando(cliente, c, "conhost.exe", &pedido, None, "janela-arquivo")?;
     rdp::abrir(cliente, comando)
 }
@@ -409,6 +450,7 @@ fn executar(cli: Cli) -> Result<()> {
             vigiar_ociosidade()?;
             rdp::conferir(status)?;
         }
+        Comando::Barra => barra::abrir(p)?,
         Comando::Procurar => {
             let cliente = rdp::Cliente::Freerdp;
             let comando = rdp::comando(
