@@ -198,6 +198,8 @@ fn mandar(
     Ok(resposta)
 }
 
+const SEGUNDO_APERTO: Duration = Duration::from_secs(10);
+
 /// Pede ao Windows que desligue e espera. Nunca força: isso poderia corromper documentos.
 pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
     let Ok(mut socket) = conectar_qmp(p) else {
@@ -211,6 +213,19 @@ pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
         Some(v) if v.get("error").is_some() => bail!("o QEMU recusou o desligamento: {v}"),
         Some(_) => {}
         None => return Ok(()),
+    }
+    // Com a tela apagada, o primeiro aperto só a acende.
+    if ler_ate(
+        &mut leitor,
+        fim.min(Instant::now() + SEGUNDO_APERTO),
+        |_| false,
+    )
+    .is_ok()
+    {
+        return Ok(());
+    }
+    if Instant::now() < fim {
+        writeln!(socket, "{}", json!({ "execute": "system_powerdown" }))?;
     }
     ler_ate(&mut leitor, fim, |_| false).context(
         "o Windows ainda não desligou. Pode haver um documento não salvo ou uma atualização",

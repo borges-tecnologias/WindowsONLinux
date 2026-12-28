@@ -73,8 +73,14 @@ pretas na volta: `dock.rs` percebe o fim da tela inteira, e `abrir_janela` recon
 **Suspensão.** Com o driver VirtIO, o Windows passa a suspender por falta de uso e deixa de aceitar conexões. A VM
 liga com `disable_s3`, e `garantir` acorda a que tiver sido ligada antes disso.
 
-**Desligamento.** O botão de energia da VM (`system_powerdown`) faz o que o Windows decidir, até suspender. Por isso
-`desligar` roda `shutdown.exe` por RDP, sem forçar, e deixa o botão de reserva. O `quit` do QEMU só existe no ícone
+**Modo Live.** O Windows dá uma sessão à área de trabalho e outra aos programas, e só deixa uma conectada: a segunda
+ouviria que "outro usuário está conectado". Por isso `rdp::abrir` derruba antes o cliente do outro modo, com KILL, para
+não parecer que a pessoa fechou a janela. Ao fechar o Live, o app reconecta os programas que estavam abertos.
+
+**Desligamento.** O botão de energia da VM (`system_powerdown`) faz o que o Windows decidir: com a tela apagada, só a
+acende. E o `shutdown.exe` espera calado por um programa aberto, recusa com duas sessões, ou perde documentos com `/f`.
+Por isso `windows/desligar.ps1` fecha cada programa como o X da janela, encerra a sessão do Live e só então desliga. O
+desligamento por falta de uso desiste se há uma sessão do Live. O botão fica de reserva, com dois apertos. O `quit` do QEMU só existe no ícone
 vermelho da janela principal, com confirmação: nenhuma outra parte do app pode usá-lo.
 
 **Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de

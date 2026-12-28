@@ -137,6 +137,8 @@ impl Painel {
             ("instalar", !instalada),
             ("reparar", instalada),
             ("exportar", instalada),
+            ("live", instalada),
+            ("live-cheia", instalada),
         ] {
             if let Some(acao) = self
                 .janela
@@ -238,6 +240,13 @@ impl Painel {
         }
     }
 
+    fn live(&self, argumentos: &[&str]) {
+        match abrir_separado(argumentos) {
+            Ok(()) => self.avisar("Abrindo o Modo Live… Ctrl+Alt+Enter alterna a tela cheia"),
+            Err(erro) => self.avisar(&format!("{erro:#}")),
+        }
+    }
+
     fn procurar_no_windows(&self) {
         match abrir_separado(&["procurar"]) {
             Ok(()) => self.avisar("Abrindo as pastas do Windows…"),
@@ -327,7 +336,9 @@ impl Painel {
         }
         let dialogo = dialogo(
             Some("Desligar o Windows?"),
-            Some("Salve antes os documentos abertos."),
+            Some(
+                "Se algum programa perguntar, salve seu documento. O que ficou aberto no Modo Live será fechado sem salvar.",
+            ),
         );
         dialogo.add_responses(&[("nao", "Cancelar"), ("sim", "Desligar")]);
         dialogo.set_response_appearance("sim", adw::ResponseAppearance::Destructive);
@@ -337,7 +348,7 @@ impl Painel {
         dialogo.connect_response(Some("sim"), move |_, _| {
             p.tarefa(
                 "Desligando o Windows…",
-                |c, p| crate::desligar(&c, &p),
+                |c, p| crate::desligar(&c, &p, true),
                 |p, ()| p.avisar("Windows desligado"),
             );
         });
@@ -696,6 +707,10 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .build();
     let menu = gio::Menu::new();
     menu.append(Some("Atualizar a lista de programas"), Some("win.procurar"));
+    let live = gio::Menu::new();
+    live.append(Some("Em janela"), Some("win.live"));
+    live.append(Some("Em tela cheia"), Some("win.live-cheia"));
+    menu.append_submenu(Some("Modo Live"), &live);
     menu.append(Some("Mostrar a área de trabalho"), Some("win.tela"));
     for (rotulo, acao) in [
         ("Instalar Windows…", "win.instalar"),
@@ -902,6 +917,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     for (nome, f) in [
         ("procurar", ao(|p| p.procurar_programas())),
         ("atualizar", ao(|p| p.atualizar_app())),
+        ("live", ao(|p| p.live(&["live"]))),
+        ("live-cheia", ao(|p| p.live(&["live", "--tela-cheia"]))),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
         ("instalar", ao(|p| p.instalar())),
         ("reparar", ao(|p| p.mostrar_pagina(Some("reparar")))),

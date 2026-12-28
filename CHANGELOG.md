@@ -5,16 +5,19 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
-## 0.11.0 - 2026-12-28
+## 0.12.0 - 2026-12-28
 
 ### Adicionado
 
+- **Modo Live** no menu ⋯: a área de trabalho inteira do Windows, em janela ou em tela cheia, sem desligar nada. Ao
+  fechar, os programas voltam às janelas deles.
 - Ícone vermelho ao lado de **Desligar**, quando o Windows está ligado: força o desligamento na hora, como tirar
   da tomada. Pede confirmação, porque pode perder dados.
 
 ### Corrigido
 
-- **Desligar** podia só suspender o Windows. Agora o pedido é feito dentro dele.
+- **Desligar** podia só acender a tela do Windows ou suspendê-lo. Agora o app fecha os programas, que podem perguntar
+  se você quer salvar, e desliga o Windows por dentro.
 
 ## 0.10.1 - 2026-12-28
 

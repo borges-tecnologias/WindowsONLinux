@@ -26,7 +26,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.11.0_amd64.deb
+    sudo apt install ./windows_0.12.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -53,6 +53,10 @@ Os primeiros da lista são do próprio Windows: **Configurações**, **Explorado
 **PowerShell**, **Prompt de Comando** e **Executar**. O PowerShell e o Prompt abrem como administrador: o pedido de
 permissão do Windows ocupa a tela inteira até você responder, e depois as janelas somem por alguns segundos.
 Para esconder algum, use **Aplicativos** nos Ajustes.
+
+**Modo Live**, no menu ⋯, mostra a área de trabalho inteira do Windows, em janela ou em tela cheia, sem desligar
+nada. Ctrl+Alt+Enter alterna entre as duas. Os programas abertos no Ubuntu somem enquanto ele está aberto e voltam
+quando você o fecha. O que você abrir dentro dele continua lá para a próxima vez, até o Windows desligar.
 
 O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.
 
@@ -114,6 +118,7 @@ Tudo também funciona pelo terminal.
 | `windows exportar <arquivo>` | faz backup do Windows inteiro |
 | `windows importar <arquivo>` | restaura um backup e guarda o Windows atual |
 | `windows iniciar` | liga a VM |
+| `windows live` | mostra a área de trabalho sem desligar; `--tela-cheia` ocupa a tela toda |
 | `windows iniciar --tela` | liga mostrando a área de trabalho |
 | `windows iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
 | `windows abrir <programa> [arquivo]` | abre um atalho (`word`) ou programa (`notepad.exe`) |
@@ -122,7 +127,7 @@ Tudo também funciona pelo terminal.
 | `windows atalhos` | atualiza os atalhos com os programas do Windows |
 | `windows senha` | guarda a senha do Windows no chaveiro |
 | `windows ajustes` | abre as configurações |
-| `windows desligar` | pede ao Windows que desligue |
+| `windows desligar` | fecha os programas e desliga; se algum perguntar, salve |
 | `windows estado` | diz se a VM está ligada |
 
 Arquivos `.docx`, `.doc`, `.xlsx` e `.xls` abrem no Office com dois cliques. Eles precisam estar numa
@@ -167,7 +172,7 @@ documentos, os snapshots e a ativação. **Importar Windows (backup)…** restau
 | "o Windows não aceitou a conexão" | O Windows pode estar se atualizando. Espere sem desligar a VM. |
 | "o Windows recusou o usuário ou a senha" | Rode `windows senha`. Use a senha da conta, não o PIN. |
 | Nada abre depois de mudar a porta | Desligue e ligue o Windows. |
-| Preciso ver a tela do Windows | `windows desligar` e depois `windows iniciar --tela`. |
+| Preciso ver a tela do Windows | Use o **Modo Live**. Se ele não conectar, `windows desligar` e depois `windows iniciar --tela`. |
 | A resolução não muda | Veja [Mudar a resolução](#mudar-a-resolução). |
 | Acentos ou `ç` errados | Desligue e ligue o Windows: uma sessão antiga mantém o teclado antigo. |
 | Outro erro de conexão | `WLOG_LEVEL=INFO windows abrir notepad.exe` mostra o log. |

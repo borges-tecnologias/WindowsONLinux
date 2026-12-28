@@ -279,12 +279,12 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
         com!(t, || {
             t.confirmar(
                 "Desligar o Windows?",
-                "Salve antes os documentos abertos.",
+                "Se algum programa perguntar, salve seu documento. O que ficou aberto no Modo Live será fechado sem salvar.",
                 "Desligar",
                 |t| {
                     t.tarefa(
                         "Desligando o Windows...",
-                        |c, p| crate::desligar(&c, &p),
+                        |c, p| crate::desligar(&c, &p, true),
                         |t, ()| t.avisar("Windows desligado"),
                     )
                 },

@@ -3,8 +3,11 @@ use adw::prelude::*;
 use adw::{gio, glib};
 use anyhow::{Context, Result, bail, ensure};
 use std::io::{IsTerminal, Write, stdin};
-use std::path::Path;
+use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Cliente {
@@ -91,8 +94,12 @@ pub fn win_r() -> Result<String> {
     Ok(powershell(&script.replace("CODIGO", &codigo()?)))
 }
 
-/// Argumentos do `conhost.exe` para desligar o Windows. Com espera, ele fecharia os programas sem salvar.
-pub const DESLIGAR: &str = "--headless shutdown.exe /s /t 0";
+/// Argumentos do `conhost.exe` para desligar o Windows. Sem `fechar_live`, desiste se o Modo Live foi usado.
+pub fn desligar(fechar_live: bool) -> String {
+    let script = include_str!("../windows/desligar.ps1");
+    let valor = if fechar_live { "$true" } else { "$false" };
+    powershell(&script.replace("$FECHAR_LIVE", valor))
+}
 
 /// Diferente a cada abertura: é como o Windows reconhece uma repetição.
 fn codigo() -> Result<String> {
@@ -194,10 +201,7 @@ pub fn comando(
     arquivo: Option<&str>,
     classe: &str,
 ) -> Result<Command> {
-    ensure!(
-        !c.usuario.is_empty(),
-        "preencha usuario na configuração com sua conta do Windows"
-    );
+    conferir_usuario(c)?;
     validar(programa, argumentos)?;
     // Entre aspas, o nome do arquivo pode ter vírgula.
     let argumentos = match arquivo {
@@ -218,46 +222,124 @@ pub fn comando(
             cmd
         }
         Cliente::Freerdp => {
-            let mut cmd = Command::new("xfreerdp3");
-            // Para diagnosticar: WLOG_LEVEL=INFO janela abrir ...
-            if std::env::var_os("WLOG_LEVEL").is_none() {
-                cmd.env("WLOG_LEVEL", "FATAL");
-            }
-            cmd.arg(format!("/v:{servidor}"))
-                .arg(format!("/u:{}", c.usuario))
-                .arg(if argumentos.is_empty() {
-                    format!("/app:program:{programa}")
-                } else {
-                    format!("/app:program:{programa},cmd:{argumentos}")
-                })
-                .arg(format!("/wm-class:{classe}"))
-                .args(["/cert:tofu", "/from-stdin:force"]);
-            if let Some(teclado) = teclado() {
-                cmd.arg(format!("/kbd:layout:{teclado}"));
-            }
-            cmd.arg(if c.area_transferencia {
-                "+clipboard"
+            let mut cmd = freerdp(c, classe)?;
+            cmd.arg(if argumentos.is_empty() {
+                format!("/app:program:{programa}")
             } else {
-                "-clipboard"
+                format!("/app:program:{programa},cmd:{argumentos}")
             });
-            if c.escala != 100 {
-                cmd.arg(format!("/scale:{}", c.escala));
-            }
-            for (ligado, opcao) in [
-                (c.som, "/sound"),
-                (c.microfone, "/microphone"),
-                (c.impressoras, "/printer"),
-            ] {
-                if ligado {
-                    cmd.arg(opcao);
-                }
-            }
-            for pasta in &c.pastas {
-                cmd.arg(format!("/drive:{},{}", nome_pasta(pasta)?, pasta.display()));
-            }
             cmd
         }
     })
+}
+
+/// O Windows dá uma sessão à área de trabalho e outra aos programas, e só deixa uma conectada.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Modo {
+    Programas,
+    Live,
+}
+
+/// `None` se os argumentos não são de uma conexão nossa.
+fn modo<T: AsRef<str>>(args: &[T]) -> Option<Modo> {
+    let tem = |inicio: &str| args.iter().any(|a| a.as_ref().starts_with(inicio));
+    let live = format!("/wm-class:{}", crate::painel::ID);
+    match (tem("/v:127.0.0.1:"), tem(&live), tem("/app:program:")) {
+        (true, true, false) => Some(Modo::Live),
+        (true, false, true) => Some(Modo::Programas),
+        _ => None,
+    }
+}
+
+/// Os clientes abertos neste modo.
+pub fn conectados(procurado: Modo) -> Vec<PathBuf> {
+    let processos = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    processos
+        .map(|p| p.path())
+        .filter(|p| {
+            let linha = std::fs::read(p.join("cmdline")).unwrap_or_default();
+            let linha = String::from_utf8_lossy(&linha);
+            let args: Vec<_> = linha.split('\0').collect();
+            args[0].ends_with("xfreerdp3") && modo(&args) == Some(procurado)
+        })
+        .collect()
+}
+
+/// Desconecta o outro modo, sem fechar nada no Windows. Senão ele pergunta se pode desconectar "outro usuário".
+fn soltar(novo: Modo) -> Result<()> {
+    let outro = match novo {
+        Modo::Programas => Modo::Live,
+        Modo::Live => Modo::Programas,
+    };
+    let clientes = conectados(outro);
+    if clientes.is_empty() {
+        return Ok(());
+    }
+    let pids = clientes.iter().filter_map(|p| p.file_name());
+    // KILL, porque com TERM ele sairia como se a pessoa tivesse fechado a janela.
+    Command::new("kill").arg("-KILL").args(pids).status()?;
+    let fim = Instant::now() + Duration::from_secs(5);
+    while !conectados(outro).is_empty() && Instant::now() < fim {
+        sleep(Duration::from_millis(100));
+    }
+    // O Windows leva um instante para notar.
+    sleep(Duration::from_secs(1));
+    Ok(())
+}
+
+fn conferir_usuario(c: &Config) -> Result<()> {
+    ensure!(
+        !c.usuario.is_empty(),
+        "preencha usuario na configuração com sua conta do Windows"
+    );
+    Ok(())
+}
+
+/// O que vale para qualquer conexão do FreeRDP: a dos programas e a da área de trabalho.
+fn freerdp(c: &Config, classe: &str) -> Result<Command> {
+    conferir_usuario(c)?;
+    let mut cmd = Command::new("xfreerdp3");
+    // Para diagnosticar: WLOG_LEVEL=INFO janela abrir ...
+    if std::env::var_os("WLOG_LEVEL").is_none() {
+        cmd.env("WLOG_LEVEL", "FATAL");
+    }
+    cmd.arg(format!("/v:127.0.0.1:{}", c.rdp_porta))
+        .arg(format!("/u:{}", c.usuario))
+        .arg(format!("/wm-class:{classe}"))
+        .args(["/cert:tofu", "/from-stdin:force"]);
+    if let Some(teclado) = teclado() {
+        cmd.arg(format!("/kbd:layout:{teclado}"));
+    }
+    cmd.arg(if c.area_transferencia {
+        "+clipboard"
+    } else {
+        "-clipboard"
+    });
+    if c.escala != 100 {
+        cmd.arg(format!("/scale:{}", c.escala));
+    }
+    for (ligado, opcao) in [
+        (c.som, "/sound"),
+        (c.microfone, "/microphone"),
+        (c.impressoras, "/printer"),
+    ] {
+        if ligado {
+            cmd.arg(opcao);
+        }
+    }
+    for pasta in &c.pastas {
+        cmd.arg(format!("/drive:{},{}", nome_pasta(pasta)?, pasta.display()));
+    }
+    Ok(cmd)
+}
+
+/// A área de trabalho inteira. Ctrl+Alt+Enter alterna entre janela e tela cheia.
+pub fn live(c: &Config, tela_cheia: bool) -> Result<Command> {
+    let mut cmd = freerdp(c, crate::painel::ID)?;
+    cmd.args(["/t:Windows — Modo Live", "+dynamic-resolution"])
+        .arg("/floatbar:sticky:off,default:visible,show:fullscreen")
+        .arg(if tela_cheia { "+f" } else { "/size:80%" });
+    Ok(cmd)
 }
 
 pub fn senha_salva() -> Option<Vec<u8>> {
@@ -300,6 +382,10 @@ pub fn salvar_senha_texto(senha: &str) -> Result<()> {
 }
 
 pub fn abrir(cliente: Cliente, mut comando: Command) -> Result<Child> {
+    let args: Vec<_> = comando.get_args().map(|a| a.to_string_lossy()).collect();
+    if let Some(novo) = modo(&args) {
+        soltar(novo)?;
+    }
     let senha = match cliente {
         Cliente::Freerdp => senha_salva(),
         Cliente::Ironrdp => None,
@@ -326,6 +412,7 @@ pub fn abrir(cliente: Cliente, mut comando: Command) -> Result<Child> {
 pub fn conferir(status: ExitStatus) -> Result<()> {
     match status.code() {
         Some(0 | 1 | 2 | 11 | 12) => Ok(()),
+        None if status.signal() == Some(9) => Ok(()), // Encerrado por `soltar`.
         Some(132 | 134) => {
             bail!("o Windows recusou o usuário ou a senha. Para trocar a senha: windows senha")
         }
@@ -402,8 +489,27 @@ mod testes {
         assert!(a.contains(&"/app:program:a.exe,cmd:/x y") && a.contains(&"/wm-class:janela-a"));
     }
     #[test]
+    fn live_mostra_a_area_de_trabalho_e_nao_um_programa() {
+        let do_live = |cheia| {
+            let cmd = live(&com_usuario(), cheia).unwrap();
+            cmd.get_args()
+                .map(|a| a.to_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let (janela, cheia) = (do_live(false), do_live(true));
+        assert!(!janela.iter().any(|a| a.starts_with("/app") || a == "+f"));
+        assert_eq!(modo(&janela), Some(Modo::Live));
+        assert_eq!(
+            modo(&args(Cliente::Freerdp, "a.exe")),
+            Some(Modo::Programas)
+        );
+        assert_eq!(modo(&["/v:192.168.0.2", "/app:program:a"]), None);
+        assert!(janela[0].starts_with("/v:127.0.0.1:") && cheia.contains(&"+f".to_owned()));
+        assert!(live(&cfg(), false).is_err());
+    }
+
+    #[test]
     fn fechar_nao_e_erro_e_senha_errada_e() {
-        use std::os::unix::process::ExitStatusExt;
         let saiu = |codigo: i32| conferir(ExitStatus::from_raw(codigo << 8));
         assert!(saiu(0).is_ok() && saiu(12).is_ok());
         assert!(saiu(134).unwrap_err().to_string().contains("windows senha"));
