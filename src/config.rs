@@ -41,7 +41,7 @@ pub struct Config {
     pub microfone: bool,
     #[serde(default)]
     pub impressoras: bool,
-    /// Extensões que abrem no Office com dois cliques.
+    /// Tipos de `atalhos::TIPOS` que abrem no Windows com dois cliques.
     #[serde(default = "tipos_padrao")]
     pub tipos: Vec<String>,
     /// Atalhos que não aparecem no menu.
@@ -58,7 +58,9 @@ fn sim() -> bool {
     true
 }
 fn tipos_padrao() -> Vec<String> {
-    vec!["docx".into(), "xlsx".into()]
+    ["docx", "xlsx", "exe", "msi", "bat"]
+        .map(String::from)
+        .to_vec()
 }
 
 /// "8080:80" → porta deste computador e porta do Windows.

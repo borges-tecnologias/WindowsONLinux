@@ -19,7 +19,7 @@ use std::time::Duration;
 
 /// Programas do Windows como janelas do Ubuntu. Sem comando, abre o app.
 #[derive(Parser)]
-#[command(version)]
+#[command(name = "windows", version)]
 struct Cli {
     #[command(subcommand)]
     comando: Option<Comando>,
@@ -47,6 +47,13 @@ enum Comando {
         /// Documento do Ubuntu para abrir no programa
         arquivo: Option<PathBuf>,
     },
+    /// Executa um arquivo do Ubuntu (./setup.exe) ou um programa do Windows (C:\\...\\app.exe)
+    Executar {
+        alvo: String,
+        /// Argumentos do programa, num texto só
+        #[arg(long, default_value = "", allow_hyphen_values = true)]
+        argumentos: String,
+    },
     /// Cria no Ubuntu os atalhos dos programas do Windows
     Atalhos,
     /// Guarda a senha do Windows no chaveiro do GNOME
@@ -73,7 +80,7 @@ fn achar_iso(iso: &Path) -> Result<PathBuf> {
 pub const AJUDA_INSTALACAO: &str = "\
 Pressione uma tecla na janela para iniciar o instalador. Nos reinícios seguintes, não pressione nada.\n
 Crie uma conta com senha: só o PIN não serve para a conexão.\n
-No fim, abra a unidade JANELA e execute preparar.cmd como administrador.";
+No fim, abra a unidade PREPARAR e execute preparar.cmd como administrador.";
 
 pub fn instalar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     let iso = achar_iso(iso)?;
@@ -85,7 +92,7 @@ pub fn instalar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     iniciar_com_tela(c, p, Some(&iso))
 }
 
-/// Mostra a área de trabalho, com a ISO JANELA conectada.
+/// Mostra a área de trabalho, com a ISO de preparação conectada.
 pub fn iniciar_com_tela(c: &Config, p: &Caminhos, iso: Option<&Path>) -> Result<()> {
     let preparo = preparo::criar_iso_preparo(p)?;
     vm::iniciar(
@@ -106,9 +113,29 @@ fn garantir_windows(c: &Config, p: &Caminhos) -> Result<()> {
     Ok(())
 }
 
+/// Conecta, mostra o programa e só volta quando a conexão terminar.
+fn abrir_janela(
+    c: &Config,
+    p: &Caminhos,
+    cliente: rdp::Cliente,
+    comando: std::process::Command,
+) -> Result<()> {
+    let nomes: Vec<_> = atalhos::salvos(p)
+        .iter()
+        .map(|a| atalhos::id(&a.nome))
+        .collect();
+    let uso = vm::Uso::iniciar(p)?;
+    garantir_windows(c, p)?;
+    let mut filho = rdp::abrir(cliente, comando)?;
+    let status = dock::acompanhar(&mut filho, &nomes);
+    drop(uso);
+    vigiar_ociosidade()?;
+    rdp::conferir(status?)
+}
+
 pub fn notificar(erro: &anyhow::Error) {
     let _ = std::process::Command::new("notify-send")
-        .args(["--app-name=Janela", "--", "Janela"])
+        .args(["--app-name=Windows", "--", "Windows"])
         .arg(format!("{erro:#}"))
         .status();
 }
@@ -164,7 +191,6 @@ fn executar(cli: Cli) -> Result<()> {
         } => {
             let arquivo = arquivo.map(|a| rdp::caminho_windows(&c, &a)).transpose()?;
             let salvos = atalhos::salvos(&p);
-            let nomes: Vec<_> = salvos.iter().map(|a| atalhos::id(&a.nome)).collect();
             let atalho = salvos.iter().find(|a| atalhos::id(&a.nome) == programa);
             let (alvo, argumentos) = match atalho {
                 Some(a) => (a.programa.as_str(), a.argumentos.as_str()),
@@ -172,13 +198,20 @@ fn executar(cli: Cli) -> Result<()> {
             };
             let classe = format!("janela-{}", atalhos::id(&programa));
             let comando = rdp::comando(cliente, &c, alvo, argumentos, arquivo.as_deref(), &classe)?;
-            let uso = vm::Uso::iniciar(&p)?;
-            garantir_windows(&c, &p)?;
-            let mut filho = rdp::abrir(cliente, comando)?;
-            let status = dock::acompanhar(&mut filho, &nomes);
-            drop(uso);
-            vigiar_ociosidade()?;
-            rdp::conferir(status?)?;
+            abrir_janela(&c, &p, cliente, comando)?;
+        }
+        Comando::Executar { alvo, argumentos } => {
+            let e = rdp::executar(&c, &alvo, &argumentos)?;
+            let cliente = rdp::Cliente::Freerdp;
+            let comando = rdp::comando(
+                cliente,
+                &c,
+                &e.programa,
+                &e.argumentos,
+                e.arquivo.as_deref(),
+                "janela-executar",
+            )?;
+            abrir_janela(&c, &p, cliente, comando)?;
         }
         Comando::Atalhos => {
             println!("Lendo os programas do Windows...");

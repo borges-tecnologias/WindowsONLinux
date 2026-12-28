@@ -102,16 +102,23 @@ fn esperar_lista(filho: &mut std::process::Child, troca: &Path) -> Result<Vec<At
 pub struct Tipo {
     pub extensao: &'static str,
     pub nome: &'static str,
-    executavel: &'static str,
-    mimes: [&'static str; 2],
+    abre: Abre,
+    mimes: &'static [&'static str],
 }
 
-pub const TIPOS: [Tipo; 3] = [
+enum Abre {
+    /// O atalho cujo programa termina assim.
+    Com(&'static str),
+    /// O próprio arquivo, com `windows executar`.
+    Executando,
+}
+
+pub const TIPOS: [Tipo; 6] = [
     Tipo {
         extensao: "docx",
         nome: "Word (.docx e .doc)",
-        executavel: r"\WINWORD.EXE",
-        mimes: [
+        abre: Abre::Com(r"\WINWORD.EXE"),
+        mimes: &[
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/msword",
         ],
@@ -119,8 +126,8 @@ pub const TIPOS: [Tipo; 3] = [
     Tipo {
         extensao: "xlsx",
         nome: "Excel (.xlsx e .xls)",
-        executavel: r"\EXCEL.EXE",
-        mimes: [
+        abre: Abre::Com(r"\EXCEL.EXE"),
+        mimes: &[
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.ms-excel",
         ],
@@ -128,18 +135,73 @@ pub const TIPOS: [Tipo; 3] = [
     Tipo {
         extensao: "pptx",
         nome: "PowerPoint (.pptx e .ppt)",
-        executavel: r"\POWERPNT.EXE",
-        mimes: [
+        abre: Abre::Com(r"\POWERPNT.EXE"),
+        mimes: &[
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/vnd.ms-powerpoint",
+        ],
+    },
+    Tipo {
+        extensao: "exe",
+        nome: "Programas (.exe)",
+        abre: Abre::Executando,
+        mimes: &[
+            "application/x-msdownload",
+            "application/vnd.microsoft.portable-executable",
+            "application/x-ms-dos-executable",
+            "application/x-dosexec",
+        ],
+    },
+    Tipo {
+        extensao: "msi",
+        nome: "Instaladores (.msi, .msix e .appx)",
+        abre: Abre::Executando,
+        mimes: &[
+            "application/x-msi",
+            "application/msix",
+            "application/msixbundle",
+            "application/appx",
+            "application/appxbundle",
+            "application/appinstaller",
+        ],
+    },
+    Tipo {
+        extensao: "bat",
+        nome: "Scripts e atalhos (.bat, .reg, .vbs e .lnk)",
+        abre: Abre::Executando,
+        mimes: &[
+            "application/x-bat",
+            "text/x-ms-regedit",
+            "text/vbscript",
+            "application/x-ms-shortcut",
         ],
     },
 ];
 
 impl Tipo {
     fn abre_com(&self, a: &Atalho) -> bool {
-        a.programa.to_uppercase().ends_with(self.executavel)
+        matches!(self.abre, Abre::Com(exe) if a.programa.to_uppercase().ends_with(exe))
     }
+}
+
+const EXECUTAR: &str = "br.janela.Executar.desktop";
+
+/// Recebe os arquivos que rodam direto no Windows; não aparece no menu.
+fn desktop_executar(exe: &Path) -> String {
+    let mimes: Vec<_> = TIPOS
+        .iter()
+        .filter(|t| matches!(t.abre, Abre::Executando))
+        .flat_map(|t| t.mimes)
+        .copied()
+        .collect();
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Windows\nComment=Executa no Windows\n\
+         Exec={} executar %f\nIcon={}\nStartupWMClass=janela-executar\nNoDisplay=true\n\
+         StartupNotify=false\nTerminal=false\nMimeType={};\n",
+        escapar_exec(exe),
+        painel::ID,
+        mimes.join(";")
+    )
 }
 
 pub fn escapar_exec(executavel: &Path) -> String {
@@ -199,7 +261,7 @@ fn guardar(p: &Caminhos, lista: Vec<Atalho>, troca: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Deixa o menu igual à lista guardada e remove só os atalhos criados pelo próprio janela.
+/// Deixa o menu igual à lista guardada e remove só os atalhos criados pelo próprio app.
 fn sincronizar(c: &Config, p: &Caminhos, menu: &Path, executavel: &Path) -> Result<Vec<String>> {
     fs::create_dir_all(menu)?;
     let mut visiveis = salvos(p);
@@ -235,21 +297,25 @@ fn sincronizar(c: &Config, p: &Caminhos, menu: &Path, executavel: &Path) -> Resu
 fn associar(c: &Config, p: &Caminhos) -> Result<()> {
     let salvos = salvos(p);
     for tipo in &TIPOS {
-        let atalho = salvos
-            .iter()
-            .filter(|a| tipo.abre_com(a))
-            .map(|a| id(&a.nome))
-            .find(|id| !c.ocultos.contains(id))
-            .filter(|_| c.tipos.iter().any(|t| t == tipo.extensao));
+        let destino = match tipo.abre {
+            Abre::Executando => Some(EXECUTAR.to_owned()),
+            Abre::Com(_) => salvos
+                .iter()
+                .filter(|a| tipo.abre_com(a))
+                .map(|a| id(&a.nome))
+                .find(|id| !c.ocultos.contains(id))
+                .map(|id| format!("janela-{id}.desktop")),
+        }
+        .filter(|_| c.tipos.iter().any(|t| t == tipo.extensao));
         for mime in tipo.mimes {
             let atual = gio::AppInfo::default_for_type(mime, false).and_then(|a| a.id());
-            if let Some(id) = &atalho {
+            if let Some(destino) = &destino {
                 let status = Command::new("xdg-mime")
-                    .args(["default", &format!("janela-{id}.desktop"), mime])
+                    .args(["default", destino, mime])
                     .status()
                     .context("não consegui executar o xdg-mime")?;
                 ensure!(status.success(), "não consegui associar {}", tipo.nome);
-            } else if atual.is_some_and(|a| a.starts_with("janela-")) {
+            } else if atual.is_some_and(|a| a.starts_with("janela-") || a == EXECUTAR) {
                 gio::AppInfo::reset_type_associations(mime);
             }
         }
@@ -270,7 +336,7 @@ fn registrar_app(home: &Path, menu: &Path, exe: &Path) -> Result<()> {
         let modelo = include_str!("../dados/br.janela.Janela.desktop");
         fs::write(
             &desktop,
-            modelo.replace("/usr/bin/janela", &escapar_exec(exe)),
+            modelo.replace("/usr/bin/windows", &escapar_exec(exe)),
         )?;
     }
     for arquivo in sobrando {
@@ -287,6 +353,7 @@ pub fn aplicar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
     let exe = std::env::current_exe()?;
     let nomes = sincronizar(c, p, &menu, &exe)?;
     registrar_app(home, &menu, &exe)?;
+    fs::write(menu.join(EXECUTAR), desktop_executar(&exe))?;
     associar(c, p)?;
     // Só acelera o "Abrir com"; sem ele os atalhos continuam funcionando.
     let _ = Command::new("update-desktop-database").arg(&menu).status();
@@ -330,7 +397,7 @@ mod testes {
 
     #[test]
     fn nome_do_windows_nao_injeta_linhas() {
-        let texto = desktop(&atalho("Word\nExec=mal"), Path::new("/bin/janela"), None);
+        let texto = desktop(&atalho("Word\nExec=mal"), Path::new("/bin/windows"), None);
         assert_eq!(texto.lines().filter(|l| l.starts_with("Exec=")).count(), 1);
     }
 
@@ -341,7 +408,7 @@ mod testes {
         let (troca, menu) = (d.path().join("troca"), d.path().join("menu"));
         fs::create_dir_all(&troca).unwrap();
         fs::write(troca.join("0.png"), b"\x89PNG...").unwrap();
-        let exe = Path::new("/bin/janela");
+        let exe = Path::new("/bin/windows");
         guardar(&p, vec![atalho("Word"), atalho("Velho")], &troca).unwrap();
         sincronizar(&cfg(), &p, &menu, exe).unwrap();
         assert!(menu.join("janela-velho.desktop").exists());
@@ -353,7 +420,7 @@ mod testes {
         assert!(!menu.join("janela-velho.desktop").exists());
         assert!(menu.join("janela-minha.desktop").exists() && menu.join("outro.desktop").exists());
         let word = fs::read_to_string(menu.join("janela-word.desktop")).unwrap();
-        assert!(word.contains("Exec=\"/bin/janela\" abrir word\n"));
+        assert!(word.contains("Exec=\"/bin/windows\" abrir word\n"));
         assert!(word.contains("StartupWMClass=janela-word\n") && word.contains("icones/word.png"));
 
         assert!(guardar(&p, vec![], &troca).is_err());
@@ -373,7 +440,7 @@ mod testes {
             programa: r"C:\x\WINWORD.EXE".into(),
             ..atalho("Word")
         };
-        let texto = desktop(&word, Path::new("/bin/janela"), None);
+        let texto = desktop(&word, Path::new("/bin/windows"), None);
         assert!(texto.contains(" abrir word %f\n") && texto.contains("wordprocessingml.document;"));
         assert!(!desktop(&atalho("Paint"), Path::new("/b"), None).contains("MimeType"));
     }
@@ -387,15 +454,25 @@ mod testes {
         fs::write(&antigo, "x").unwrap();
         let app = menu.join("br.janela.Janela.desktop");
 
-        registrar_app(d.path(), &menu, Path::new("/home/u/bin/janela")).unwrap();
+        registrar_app(d.path(), &menu, Path::new("/home/u/bin/windows")).unwrap();
         assert!(!antigo.exists() && painel::icone_local(d.path()).exists());
         assert!(
             fs::read_to_string(&app)
                 .unwrap()
-                .contains("Exec=\"/home/u/bin/janela\"\n")
+                .contains("Exec=\"/home/u/bin/windows\"\n")
         );
 
-        registrar_app(d.path(), &menu, Path::new("/usr/bin/janela")).unwrap();
+        registrar_app(d.path(), &menu, Path::new("/usr/bin/windows")).unwrap();
         assert!(!app.exists() && !painel::icone_local(d.path()).exists());
+    }
+
+    #[test]
+    fn executaveis_vao_para_o_windows() {
+        let texto = desktop_executar(Path::new("/bin/windows"));
+        assert!(texto.contains("Exec=\"/bin/windows\" executar %f\n"));
+        assert!(
+            texto.contains("application/x-msdownload;") && texto.contains("application/x-msi;")
+        );
+        assert!(!texto.contains("wordprocessingml"));
     }
 }

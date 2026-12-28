@@ -54,9 +54,57 @@ pub fn caminho_windows(c: &Config, arquivo: &Path) -> Result<String> {
         ));
     }
     bail!(
-        "{} está fora das pastas compartilhadas. Adicione a pasta dele nos Ajustes do janela",
+        "{} está fora das pastas compartilhadas. Adicione a pasta dele nos Ajustes do Windows",
         real.display()
     )
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Execucao {
+    pub programa: String,
+    pub argumentos: String,
+    /// Entre aspas, como `comando` espera.
+    pub arquivo: Option<String>,
+}
+
+/// Decide como o Windows abre `alvo`: um arquivo do Ubuntu ou um programa do próprio Windows.
+pub fn executar(c: &Config, alvo: &str, argumentos: &str) -> Result<Execucao> {
+    // "Copiar como caminho", no Windows, põe aspas em volta.
+    let alvo = alvo.trim().trim_matches('"');
+    ensure!(!alvo.is_empty(), "informe o programa");
+    let entre_aspas = if alvo.contains('/') {
+        caminho_windows(c, Path::new(alvo))?
+    } else {
+        sem_invalidos(alvo)?;
+        format!("\"{alvo}\"")
+    };
+    let caminho = entre_aspas.trim_matches('"');
+    let nome = caminho.rsplit('\\').next().unwrap_or_default();
+    let extensao = nome.rsplit_once('.').map(|(_, e)| e.to_lowercase());
+    match extensao.as_deref() {
+        Some("msi") => Ok(Execucao {
+            programa: "msiexec.exe".into(),
+            argumentos: format!("{argumentos} /i").trim_start().into(),
+            arquivo: Some(entre_aspas),
+        }),
+        None | Some("exe" | "com") if !caminho.contains(',') => Ok(Execucao {
+            programa: caminho.into(),
+            argumentos: argumentos.into(),
+            arquivo: None,
+        }),
+        // O Explorador escolhe o programa certo para os outros tipos.
+        _ => {
+            ensure!(
+                argumentos.is_empty(),
+                "este tipo de arquivo não aceita argumentos"
+            );
+            Ok(Execucao {
+                programa: "explorer.exe".into(),
+                argumentos: String::new(),
+                arquivo: Some(entre_aspas),
+            })
+        }
+    }
 }
 
 /// `classe` liga a janela ao atalho de mesmo nome no Dock. A senha nunca vai nos argumentos.
@@ -143,12 +191,7 @@ fn senha_salva() -> Option<Vec<u8>> {
 /// Guarda a senha no chaveiro do GNOME; o secret-tool a pede no terminal.
 pub fn salvar_senha() -> Result<()> {
     let status = Command::new("secret-tool")
-        .args([
-            "store",
-            "--label=janela: senha do Windows",
-            "aplicativo",
-            "janela",
-        ])
+        .args(["store", "--label=Senha do Windows", "aplicativo", "janela"])
         .status()
         .context("falta o secret-tool. Instale com: sudo apt install libsecret-tools")?;
     ensure!(status.success(), "a senha não foi salva");
@@ -162,12 +205,7 @@ pub fn salvar_senha_texto(senha: &str) -> Result<()> {
         "senha vazia ou inválida"
     );
     let mut filho = Command::new("secret-tool")
-        .args([
-            "store",
-            "--label=janela: senha do Windows",
-            "aplicativo",
-            "janela",
-        ])
+        .args(["store", "--label=Senha do Windows", "aplicativo", "janela"])
         .stdin(Stdio::piped())
         .spawn()
         .context("falta o secret-tool. Instale com: sudo apt install libsecret-tools")?;
@@ -187,7 +225,7 @@ pub fn abrir(cliente: Cliente, mut comando: Command) -> Result<Child> {
     };
     ensure!(
         senha.is_some() || stdin().is_terminal(),
-        "senha do Windows não salva. Rode no terminal: janela senha"
+        "senha do Windows não salva. Rode no terminal: windows senha"
     );
     if senha.is_some() {
         comando.stdin(Stdio::piped());
@@ -208,7 +246,7 @@ pub fn conferir(status: ExitStatus) -> Result<()> {
     match status.code() {
         Some(0 | 1 | 2 | 11 | 12) => Ok(()),
         Some(132 | 134) => {
-            bail!("o Windows recusou o usuário ou a senha. Para trocar a senha: janela senha")
+            bail!("o Windows recusou o usuário ou a senha. Para trocar a senha: windows senha")
         }
         Some(131) => bail!(
             "o Windows não aceitou a conexão. Ele pode estar se atualizando: espere alguns \
@@ -279,7 +317,7 @@ mod testes {
         use std::os::unix::process::ExitStatusExt;
         let saiu = |codigo: i32| conferir(ExitStatus::from_raw(codigo << 8));
         assert!(saiu(0).is_ok() && saiu(12).is_ok());
-        assert!(saiu(134).unwrap_err().to_string().contains("janela senha"));
+        assert!(saiu(134).unwrap_err().to_string().contains("windows senha"));
         assert!(saiu(131).unwrap_err().to_string().contains("atualizando"));
     }
     #[test]
@@ -336,5 +374,43 @@ mod testes {
             a.contains(&"-clipboard") && a.contains(&"/microphone") && a.contains(&"/scale:140")
         );
         assert!(!a.contains(&"/sound") && !a.contains(&"/printer"));
+    }
+
+    #[test]
+    fn executar_escolhe_como_abrir() {
+        let d = tempfile::tempdir().unwrap();
+        let baixados = d.path().join("Downloads");
+        std::fs::create_dir(&baixados).unwrap();
+        let c = Config {
+            pastas: vec![baixados.clone()],
+            ..com_usuario()
+        };
+        let no_ubuntu = |nome: &str| {
+            std::fs::write(baixados.join(nome), "").unwrap();
+            executar(&c, baixados.join(nome).to_str().unwrap(), "").unwrap()
+        };
+        assert_eq!(
+            no_ubuntu("meu setup.EXE").programa,
+            r"\\tsclient\Downloads\meu setup.EXE"
+        );
+        let msi = no_ubuntu("a, b.msi");
+        assert_eq!(
+            (msi.programa.as_str(), msi.argumentos.as_str()),
+            ("msiexec.exe", "/i")
+        );
+        assert_eq!(msi.arquivo.unwrap(), r#""\\tsclient\Downloads\a, b.msi""#);
+        assert_eq!(no_ubuntu("x.bat").programa, "explorer.exe");
+        assert_eq!(no_ubuntu("a,b.exe").programa, "explorer.exe");
+
+        let windows = executar(&c, r#" "C:\Program Files\App 1.5\app" "#, "/x").unwrap();
+        assert_eq!(windows.programa, r"C:\Program Files\App 1.5\app");
+        assert_eq!(windows.argumentos, "/x");
+        assert_eq!(
+            executar(&c, "notepad.exe", "").unwrap().programa,
+            "notepad.exe"
+        );
+        assert!(executar(&c, "  ", "").is_err());
+        assert!(executar(&c, "a\nb", "").is_err());
+        assert!(executar(&c, "/fora/x.exe", "").is_err());
     }
 }

@@ -36,7 +36,7 @@ pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()
     ensure!(estado(p) == Estado::Desligada, "a VM já está ligada");
     ensure!(
         c.disco.is_file(),
-        "não achei o disco {}. Instale o Windows com: janela instalar <ISO>",
+        "não achei o disco {}. Instale o Windows com: windows instalar <ISO>",
         c.disco.display()
     );
     TcpListener::bind((Ipv4Addr::LOCALHOST, c.rdp_porta))
@@ -67,7 +67,7 @@ pub fn garantir(c: &Config, p: &Caminhos) -> Result<()> {
         iniciar(c, p, &Midia::default(), false)?;
     }
     esperar_rdp(c.rdp_porta, Duration::from_secs(180))
-        .context("a VM está ligada; para ver a tela, desligue e use: janela iniciar --tela")
+        .context("a VM está ligada; para ver a tela, desligue e use: windows iniciar --tela")
 }
 
 /// Marca a VM como em uso; vários programas podem usá-la ao mesmo tempo.
@@ -178,7 +178,7 @@ fn ler_ate(
         let resta = fim.saturating_duration_since(Instant::now());
         ensure!(
             !resta.is_zero(),
-            "o Windows ainda não desligou. A VM continua ligada; confira com: janela estado"
+            "o Windows ainda não desligou. A VM continua ligada; confira com: windows estado"
         );
         leitor.get_ref().set_read_timeout(Some(resta))?;
         match leitor.read_line(&mut linha) {

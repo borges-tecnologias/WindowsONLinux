@@ -34,7 +34,7 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
     };
     macro_rules! opt { ($n:expr, $($v:tt)+) => { opt($n, format!($($v)+).as_ref()) } }
 
-    opt!("-name", "janela");
+    opt!("-name", "Windows");
     opt!("-machine", "q35,accel=kvm,smm=on");
     opt!(
         "-cpu",

@@ -1,7 +1,7 @@
 //! Janela principal: programas, estado do Windows e a engrenagem que leva aos Ajustes.
 use crate::ajustes::{self, segundo_plano};
 use crate::config::{Caminhos, Config, Host, home};
-use crate::{atalhos, vm};
+use crate::{atalhos, rdp, vm};
 use adw::prelude::*;
 use adw::{gio, glib, gtk};
 use anyhow::{Context, Result};
@@ -11,7 +11,9 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::time::Duration;
 
+/// Interno: mudar faria o Dock perder o app fixado.
 pub const ID: &str = "br.janela.Janela";
+const TITULO: &str = "Windows";
 
 struct Painel {
     caminhos: Caminhos,
@@ -135,10 +137,82 @@ impl Painel {
     }
 
     fn abrir_programa(&self, a: &atalhos::Atalho) {
-        match abrir_separado(&atalhos::id(&a.nome)) {
+        match abrir_separado(&["abrir", &atalhos::id(&a.nome)]) {
             Ok(()) => self.avisar(&format!("Abrindo {}…", a.nome)),
             Err(erro) => self.avisar(&format!("{erro:#}")),
         }
+    }
+
+    fn executar(self: &Rc<Self>) {
+        let alvo = adw::EntryRow::builder()
+            .title("Programa ou caminho")
+            .activates_default(true)
+            .build();
+        let argumentos = adw::EntryRow::builder()
+            .title("Argumentos (opcional)")
+            .activates_default(true)
+            .build();
+        let escolher = gtk::Button::builder()
+            .icon_name("document-open-symbolic")
+            .tooltip_text("Escolher um arquivo do Ubuntu")
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        alvo.add_suffix(&escolher);
+        let campos = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        campos.append(&alvo);
+        campos.append(&argumentos);
+
+        let dialogo = adw::AlertDialog::new(
+            Some("Executar"),
+            Some(
+                "Digite um programa do Windows, como C:\\Pasta\\programa.exe, ou escolha um arquivo do Ubuntu que esteja numa pasta compartilhada.",
+            ),
+        );
+        dialogo.set_extra_child(Some(&campos));
+        dialogo.add_responses(&[("nao", "Cancelar"), ("sim", "Executar")]);
+        dialogo.set_response_appearance("sim", adw::ResponseAppearance::Suggested);
+        dialogo.set_response_enabled("sim", false);
+        dialogo.set_default_response(Some("sim"));
+        dialogo.set_close_response("nao");
+        alvo.connect_changed({
+            let dialogo = dialogo.clone();
+            move |alvo| dialogo.set_response_enabled("sim", !alvo.text().trim().is_empty())
+        });
+        escolher.connect_clicked({
+            let (p, alvo) = (self.clone(), alvo.clone());
+            move |_| {
+                let alvo = alvo.clone();
+                gtk::FileDialog::builder()
+                    .title("Escolher o arquivo")
+                    .build()
+                    .open(Some(&p.janela), gio::Cancellable::NONE, move |resposta| {
+                        // Cancelar também chega aqui como erro.
+                        if let Some(arquivo) = resposta.ok().and_then(|a| a.path()) {
+                            alvo.set_text(&arquivo.to_string_lossy());
+                        }
+                    });
+            }
+        });
+        let (p, campo) = (self.clone(), alvo.clone());
+        dialogo.connect_response(Some("sim"), move |_, _| {
+            let (alvo, argumentos) = (campo.text(), argumentos.text());
+            let resultado = Config::carregar(&p.caminhos)
+                .and_then(|c| rdp::executar(&c, &alvo, &argumentos))
+                .and_then(|_| {
+                    let argumentos = format!("--argumentos={argumentos}");
+                    abrir_separado(&["executar", &argumentos, "--", &alvo])
+                });
+            match resultado {
+                Ok(()) => p.avisar("Executando no Windows…"),
+                Err(erro) => p.avisar(&format!("{erro:#}")),
+            }
+        });
+        dialogo.present(Some(&self.janela));
+        alvo.grab_focus();
     }
 
     fn mudar_energia(self: &Rc<Self>) {
@@ -231,9 +305,9 @@ impl Painel {
 }
 
 /// Outro processo, para o programa continuar aberto se esta janela fechar.
-fn abrir_separado(id: &str) -> Result<()> {
+fn abrir_separado(argumentos: &[&str]) -> Result<()> {
     let mut filho = Command::new(std::env::current_exe()?)
-        .args(["abrir", id])
+        .args(argumentos)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -309,6 +383,11 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .menu_model(&menu)
         .build();
     let topo = adw::HeaderBar::new();
+    let executar = gtk::Button::builder()
+        .label("Executar…")
+        .tooltip_text("Executar um programa pelo caminho")
+        .build();
+    topo.pack_start(&executar);
     topo.pack_end(&engrenagem);
     topo.pack_end(&mais);
 
@@ -331,7 +410,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     avisos.set_child(Some(&conteudo));
     let janela = adw::ApplicationWindow::builder()
         .application(app)
-        .title("Janela")
+        .title(TITULO)
         .icon_name(ID)
         .default_width(760)
         .default_height(600)
@@ -355,6 +434,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     };
     let f = ao(|p| p.abrir_ajustes());
     engrenagem.connect_clicked(move |_| f());
+    let f = ao(|p| p.executar());
+    executar.connect_clicked(move |_| f());
     let f = ao(|p| p.mudar_energia());
     p.energia.connect_clicked(move |_| f());
     let f = ao(|p| p.procurar_programas());
@@ -410,7 +491,7 @@ fn achar_janela(app: &adw::Application, titulo: &str) -> Option<gtk::Window> {
 }
 
 fn mostrar_painel(app: &adw::Application, caminhos: &Caminhos) {
-    match achar_janela(app, "Janela") {
+    match achar_janela(app, TITULO) {
         Some(janela) => janela.present(),
         None => montar(app, caminhos.clone()).janela.present(),
     }
@@ -438,6 +519,11 @@ fn mostrar_ajustes(app: &adw::Application, caminhos: &Caminhos) {
 pub fn abrir(caminhos: Caminhos, direto_nos_ajustes: bool) -> Result<()> {
     if !atalhos::salvos(&caminhos).is_empty() {
         atalhos::aplicar(&Config::carregar(&caminhos)?, &caminhos, &home()?)?;
+    }
+    // O comando pode ter mudado de lugar ou de nome.
+    let inicio = home()?.join(".config/autostart/janela.desktop");
+    if inicio.exists() {
+        ajustes::ligar_com_ubuntu(&inicio, true)?;
     }
     let app = adw::Application::builder().application_id(ID).build();
     let acao = gio::SimpleAction::new("ajustes", None);

@@ -50,7 +50,7 @@ pub fn criar_vm(c: &Config, p: &Caminhos) -> Result<()> {
     for existente in [&c.disco, &vars] {
         ensure!(
             !existente.try_exists()?,
-            "{} já existe e não será alterado. Para continuar uma instalação: janela iniciar --tela --iso <ISO>",
+            "{} já existe e não será alterado. Para continuar uma instalação: windows iniciar --tela --iso <ISO>",
             existente.display()
         );
     }
@@ -103,7 +103,9 @@ pub fn criar_iso_preparo(p: &Caminhos) -> Result<PathBuf> {
     )?;
     let iso = p.dados.join("preparo.iso");
     let saida = Command::new("xorriso")
-        .args(["-as", "mkisofs", "-quiet", "-V", "JANELA", "-J", "-r", "-o"])
+        .args([
+            "-as", "mkisofs", "-quiet", "-V", "PREPARAR", "-J", "-r", "-o",
+        ])
         .arg(&iso)
         .arg(&origem)
         .output()

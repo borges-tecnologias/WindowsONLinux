@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-pub const TITULO: &str = "Ajustes do janela";
+pub const TITULO: &str = "Ajustes do Windows";
 
 /// Executa `trabalho` fora da interface e entrega o resultado a `depois`, já de volta nela.
 pub fn segundo_plano<R: Send + 'static>(
@@ -316,7 +316,7 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
     pagina
 }
 
-fn ligar_com_ubuntu(arquivo: &PathBuf, ligado: bool) -> Result<()> {
+pub fn ligar_com_ubuntu(arquivo: &PathBuf, ligado: bool) -> Result<()> {
     if !ligado {
         return Ok(fs::remove_file(arquivo)?);
     }
@@ -325,7 +325,7 @@ fn ligar_com_ubuntu(arquivo: &PathBuf, ligado: bool) -> Result<()> {
     fs::write(
         arquivo,
         format!(
-            "[Desktop Entry]\nType=Application\nName=janela\nComment=Liga o Windows\nExec={exe} iniciar\n"
+            "[Desktop Entry]\nType=Application\nName=Windows\nComment=Liga o Windows\nExec={exe} iniciar\n"
         ),
     )?;
     Ok(())
@@ -581,7 +581,7 @@ fn pagina_aplicativos(t: &T) -> adw::PreferencesPage {
 
     let g = grupo(
         "Abrir com dois cliques",
-        "Desligado, o arquivo volta para o programa padrão do Ubuntu.",
+        "Desligado, o arquivo volta para o programa padrão do Ubuntu. Programas e scripts rodam só dentro do Windows.",
     );
     for tipo in &atalhos::TIPOS {
         let ligado = c.tipos.iter().any(|e| e == tipo.extensao);
