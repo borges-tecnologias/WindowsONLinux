@@ -64,6 +64,11 @@ período e ela não estiver com `--tela`.
 **Procurar.** `windows/procurar.ps1` abre, pelo PowerShell, a janela "Abrir" do próprio Windows e inicia o arquivo
 escolhido ali. O caminho nunca passa pelo Ubuntu.
 
+**Pedido de administrador.** Durante o pedido, o Windows sai do modo de janelas separadas; na volta, o FreeRDP
+executa de novo o programa da conexão. Sem cuidado, cada resposta gera outro pedido. `windows/abrir.ps1` recebe
+um código por abertura e ignora as repetições. Vale para os atalhos de administrador e para `windows executar`;
+os programas da lista abrem direto, porque o PowerShell atrasaria a abertura.
+
 **Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de
 versão maior e com `digest`. O SHA-256 detecta download corrompido, mas a confiança é a da conta do GitHub: quem
 a controla publica o pacote e o `digest`. A instalação usa `pkexec apt-get`, e o processo se troca pelo novo

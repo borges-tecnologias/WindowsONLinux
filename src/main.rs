@@ -303,7 +303,17 @@ fn executar(cli: Cli) -> Result<()> {
             let arquivo = arquivo.map(|a| rdp::caminho_windows(&c, &a)).transpose()?;
             let salvos = atalhos::salvos(&p);
             let atalho = salvos.iter().find(|a| atalhos::id(&a.nome) == programa);
+            let script;
             let (alvo, argumentos) = match atalho {
+                // O script também aceita vírgula, que o `/app:` recusa.
+                Some(a)
+                    if a.fixo
+                        .is_some_and(|f| f.admin || a.argumentos.contains(',')) =>
+                {
+                    let admin = a.fixo.is_some_and(|f| f.admin);
+                    script = rdp::abrir_uma_vez(&a.programa, &a.argumentos, admin)?;
+                    ("conhost.exe", script.as_str())
+                }
                 Some(a) => (a.programa.as_str(), a.argumentos.as_str()),
                 None => (programa.as_str(), ""),
             };
@@ -313,13 +323,15 @@ fn executar(cli: Cli) -> Result<()> {
         }
         Comando::Executar { alvo, argumentos } => {
             let e = rdp::executar(&c, &alvo, &argumentos)?;
+            let argumentos = [e.argumentos, e.arquivo.unwrap_or_default()].join(" ");
             let cliente = rdp::Cliente::Freerdp;
             let comando = rdp::comando(
                 cliente,
                 &c,
-                &e.programa,
-                &e.argumentos,
-                e.arquivo.as_deref(),
+                "conhost.exe",
+                // Instaladores costumam pedir administrador.
+                &rdp::abrir_uma_vez(&e.programa, &argumentos, false)?,
+                None,
                 "janela-executar",
             )?;
             abrir_janela(&c, &p, cliente, comando)?;

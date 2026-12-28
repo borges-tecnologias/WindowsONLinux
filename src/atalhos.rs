@@ -18,6 +18,81 @@ pub struct Atalho {
     pub argumentos: String,
     /// Arquivo PNG na pasta de troca; vazio quando não há ícone.
     pub icone: String,
+    #[serde(skip)]
+    pub fixo: Option<Fixo>,
+}
+
+/// Item do próprio Windows, que o app oferece sem depender da lista do Menu Iniciar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fixo {
+    pub admin: bool,
+    /// Ícone do tema do Ubuntu, até `windows/listar.ps1` trazer o do Windows.
+    pub icone: &'static str,
+}
+
+/// Os primeiros da lista. Os nomes seguem os títulos das janelas, que o Dock usa para achar o atalho;
+/// `windows/listar.ps1` usa os mesmos.
+const FIXOS: [(&str, &str, &str, bool, &str); 6] = [
+    (
+        "Configurações",
+        "explorer.exe",
+        "ms-settings:",
+        false,
+        "preferences-system",
+    ),
+    (
+        "Explorador de Arquivos",
+        "explorer.exe",
+        "",
+        false,
+        "system-file-manager",
+    ),
+    (
+        "Este Computador",
+        "explorer.exe",
+        "shell:MyComputerFolder",
+        false,
+        "computer",
+    ),
+    (
+        "PowerShell (Admin)",
+        "powershell.exe",
+        "",
+        true,
+        "utilities-terminal",
+    ),
+    (
+        "Prompt de Comando (Admin)",
+        "cmd.exe",
+        "",
+        true,
+        "utilities-terminal",
+    ),
+    (
+        "Executar (Win+R)",
+        "rundll32.exe",
+        "shell32.dll,#61",
+        false,
+        "system-run",
+    ),
+];
+
+fn fixos() -> Vec<Atalho> {
+    FIXOS
+        .map(|(nome, programa, argumentos, admin, icone)| Atalho {
+            nome: nome.into(),
+            programa: programa.into(),
+            argumentos: argumentos.into(),
+            icone: String::new(),
+            fixo: Some(Fixo { admin, icone }),
+        })
+        .into()
+}
+
+impl Atalho {
+    pub fn icone_do_tema(&self) -> &'static str {
+        self.fixo.map_or("application-x-executable", |f| f.icone)
+    }
 }
 
 /// Nome seguro para arquivo, classe de janela e linha `Exec`.
@@ -40,11 +115,19 @@ pub fn id(nome: &str) -> String {
     partes.join("-")
 }
 
+/// Os itens do Windows e os programas encontrados; vazia enquanto ninguém procurou os programas.
 pub fn salvos(p: &Caminhos) -> Vec<Atalho> {
-    fs::read_to_string(p.dados.join("atalhos.json"))
+    let mut achados: Vec<Atalho> = fs::read_to_string(p.dados.join("atalhos.json"))
         .ok()
         .and_then(|texto| serde_json::from_str(&texto).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if achados.is_empty() {
+        return achados;
+    }
+    let mut lista = fixos();
+    achados.retain(|a| !lista.iter().any(|f| id(&f.nome) == id(&a.nome)));
+    lista.extend(achados);
+    lista
 }
 
 /// Pede a lista ao Windows e devolve os programas; os ícones ficam em `troca`.
@@ -213,9 +296,13 @@ fn desktop(a: &Atalho, executavel: &Path, icone: Option<&Path>) -> String {
     let id = id(&a.nome);
     let nome: String = a.nome.chars().filter(|l| !l.is_control()).collect();
     let exe = escapar_exec(executavel);
-    let icone = icone.map_or("application-x-executable".into(), |i| {
-        i.display().to_string()
-    });
+    let icone = icone.map_or_else(|| a.icone_do_tema().into(), |i| i.display().to_string());
+    // Só ligam a janela ao ícone no Dock: no menu, seriam confundidos com os do Ubuntu.
+    let oculto = if a.fixo.is_some() {
+        "NoDisplay=true\n"
+    } else {
+        ""
+    };
     let (arquivo, mimes) = match TIPOS.iter().find(|t| t.abre_com(a)) {
         Some(t) => (" %f", format!("MimeType={};\n", t.mimes.join(";"))),
         None => ("", String::new()),
@@ -223,7 +310,7 @@ fn desktop(a: &Atalho, executavel: &Path, icone: Option<&Path>) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName={}\nComment=Programa do Windows\n\
          Exec={exe} abrir {id}{arquivo}\nIcon={icone}\nStartupWMClass=janela-{id}\n\
-         StartupNotify=false\nTerminal=false\n{mimes}X-Janela=true\n",
+         StartupNotify=false\nTerminal=false\n{oculto}{mimes}X-Janela=true\n",
         nome.replace('\\', r"\\")
     )
 }
@@ -385,7 +472,38 @@ mod testes {
             programa: r"C:\x\a.exe".into(),
             argumentos: String::new(),
             icone: "0.png".into(),
+            fixo: None,
         }
+    }
+
+    #[test]
+    fn itens_do_windows_vem_primeiro_e_fora_do_menu() {
+        let d = tempfile::tempdir().unwrap();
+        let p = caminhos(d.path());
+        assert!(salvos(&p).is_empty());
+        // O próprio script manda os fixos, para trazer os ícones.
+        fs::create_dir_all(&p.dados).unwrap();
+        let achados = [atalho("Word"), atalho("Este Computador")];
+        fs::write(
+            p.dados.join("atalhos.json"),
+            serde_json::to_string(&achados).unwrap(),
+        )
+        .unwrap();
+        let lista = salvos(&p);
+        let nomes: Vec<_> = lista.iter().map(|a| a.nome.as_str()).collect();
+        assert_eq!(
+            nomes[..3],
+            ["Configurações", "Explorador de Arquivos", "Este Computador"]
+        );
+        assert_eq!(nomes[FIXOS.len()..], ["Word"]);
+        assert_eq!(lista[2].argumentos, "shell:MyComputerFolder");
+
+        let script = include_str!("../windows/listar.ps1");
+        for a in fixos() {
+            assert!(script.contains(&format!("'{}' =", a.nome)), "{}", a.nome);
+            assert!(desktop(&a, Path::new("/w"), None).contains("\nNoDisplay=true\n"));
+        }
+        assert!(!desktop(&atalho("Word"), Path::new("/w"), None).contains("NoDisplay"));
     }
 
     #[test]
@@ -424,13 +542,16 @@ mod testes {
         assert!(word.contains("StartupWMClass=janela-word\n") && word.contains("icones/word.png"));
 
         assert!(guardar(&p, vec![], &troca).is_err());
-        assert_eq!(salvos(&p), [atalho("Word")]);
+        assert_eq!(salvos(&p)[FIXOS.len()..], [atalho("Word")]);
 
         let oculto = Config {
             ocultos: vec!["word".into()],
             ..cfg()
         };
-        assert!(sincronizar(&oculto, &p, &menu, exe).unwrap().is_empty());
+        assert_eq!(
+            sincronizar(&oculto, &p, &menu, exe).unwrap().len(),
+            FIXOS.len()
+        );
         assert!(!menu.join("janela-word.desktop").exists());
     }
 

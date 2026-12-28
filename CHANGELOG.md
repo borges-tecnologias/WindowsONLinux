@@ -5,6 +5,17 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.9.0 - 2026-12-28
+
+### Adicionado
+
+- No começo da lista de programas: **Configurações**, **Explorador de Arquivos**, **Este Computador**,
+  **PowerShell (Admin)**, **Prompt de Comando (Admin)** e **Executar (Win+R)**, todos do Windows.
+
+### Corrigido
+
+- Programas que pedem administrador, como instaladores, abriam de novo depois de cada resposta ao pedido.
+
 ## 0.8.0 - 2026-12-28
 
 ### Adicionado

@@ -168,7 +168,7 @@ impl Painel {
         let icone = if png.exists() {
             gtk::Image::from_file(png)
         } else {
-            gtk::Image::from_icon_name("application-x-executable")
+            gtk::Image::from_icon_name(a.icone_do_tema())
         };
         icone.set_pixel_size(64);
         let nome = gtk::Label::builder()

@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.8.0_amd64.deb
+    sudo apt install ./windows_0.9.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -39,6 +39,11 @@ O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 Abra **Windows** no menu do Ubuntu ou rode `windows`. Nele você abre os programas, liga e desliga o Windows
 e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela atualiza a lista de programas e mostra a área de
 trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a partir da ISO.
+
+Os primeiros da lista são do próprio Windows: **Configurações**, **Explorador de Arquivos**, **Este Computador**,
+**PowerShell (Admin)**, **Prompt de Comando (Admin)** e **Executar (Win+R)**. Nos dois de administrador, o pedido
+de permissão do Windows ocupa a tela inteira até você responder. Para esconder algum, use **Aplicativos** nos
+Ajustes.
 
 O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.
 

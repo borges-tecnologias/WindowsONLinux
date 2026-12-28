@@ -758,7 +758,12 @@ fn listar_atalhos(t: &T, g: &adw::PreferencesGroup, linhas: &Rc<RefCell<Vec<adw:
     for a in atalhos::salvos(&t.caminhos) {
         let id = atalhos::id(&a.nome);
         let visivel = !t.config.borrow().ocultos.contains(&id);
-        let icone = gtk::Image::from_file(t.caminhos.dados.join(format!("icones/{id}.png")));
+        let png = t.caminhos.dados.join(format!("icones/{id}.png"));
+        let icone = if png.exists() {
+            gtk::Image::from_file(png)
+        } else {
+            gtk::Image::from_icon_name(a.icone_do_tema())
+        };
         icone.set_pixel_size(32);
         let item = chave(
             &glib::markup_escape_text(&a.nome),

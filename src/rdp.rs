@@ -61,17 +61,51 @@ pub fn caminho_windows(c: &Config, arquivo: &Path) -> Result<String> {
     )
 }
 
-/// Argumentos do `conhost.exe` para `windows/procurar.ps1`. O PowerShell direto mostraria um terminal.
+/// Argumentos do `conhost.exe` para um script. O PowerShell direto mostraria um terminal.
 /// Em base64 porque o `/app:` do FreeRDP não aceita apóstrofo nem vírgula.
-pub fn procurar() -> String {
-    let utf16: Vec<u8> = include_str!("../windows/procurar.ps1")
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
+fn powershell(script: &str) -> String {
+    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     format!(
         "--headless powershell.exe -NoProfile -EncodedCommand {}",
         glib::base64_encode(&utf16)
     )
+}
+
+pub fn procurar() -> String {
+    powershell(include_str!("../windows/procurar.ps1"))
+}
+
+/// Argumentos do `conhost.exe` para abrir um programa que pode pedir administrador.
+pub fn abrir_uma_vez(programa: &str, argumentos: &str, admin: bool) -> Result<String> {
+    let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+    let codigo = format!("{:x}-{:x}", agora.as_nanos(), std::process::id());
+    Ok(powershell(&script_abrir(
+        &codigo, programa, argumentos, admin,
+    )))
+}
+
+fn script_abrir(codigo: &str, programa: &str, argumentos: &str, admin: bool) -> String {
+    // Dentro de apóstrofos o PowerShell só interpreta o próprio apóstrofo, e aceita os curvos como iguais.
+    let texto = |t: &str| {
+        t.chars()
+            .flat_map(|l| {
+                let vezes = if matches!(l, '\'' | '‘' | '’' | '‚' | '‛') {
+                    2
+                } else {
+                    1
+                };
+                std::iter::repeat_n(l, vezes)
+            })
+            .collect::<String>()
+    };
+    // Os textos de fora entram por último, para não serem lidos como marcadores.
+    include_str!("../windows/abrir.ps1")
+        .replace("CODIGO", codigo)
+        .replace("VERBO", if admin { "runas" } else { "" })
+        .replace(
+            "'PROGRAMA', 'ARGUMENTOS'",
+            &format!("'{}', '{}'", texto(programa), texto(argumentos)),
+        )
 }
 
 #[derive(Debug, PartialEq)]
@@ -290,6 +324,14 @@ pub fn conferir(status: ExitStatus) -> Result<()> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn script_de_abrir_nao_deixa_texto_virar_comando() {
+        let s = script_abrir("7f", r"C:\a'; calc; '.exe", "x’VERBO", false);
+        assert!(s.contains(r"'C:\a''; calc; ''.exe', 'x’’VERBO'"), "{s}");
+        assert!(s.contains(r"janela-7f") && s.contains("Verb = ''"));
+        assert!(script_abrir("7f", "cmd.exe", "", true).contains("Verb = 'runas'"));
+    }
     use crate::config::testes::cfg;
 
     const WORD: &str = r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE";
