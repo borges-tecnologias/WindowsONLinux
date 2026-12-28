@@ -11,6 +11,7 @@ publicadas entram em "Não publicado".
 
 - Tela principal redesenhada: as ferramentas do Windows ficam em blocos compactos no topo, e os programas, numa
   grade separada. Um ponto ao lado do estado mostra se o Windows está ligado.
+- A janela abre maior, e o tema preto passou a um cinza-escuro mais claro, com um degradê suave no fundo.
 
 ### Corrigido
 

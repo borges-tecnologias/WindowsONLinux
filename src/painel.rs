@@ -184,7 +184,7 @@ impl Painel {
             }
             Err(_) => gtk::Image::from_icon_name(a.icone_do_tema()),
         };
-        icone.set_pixel_size(if compacto { 32 } else { 56 });
+        icone.set_pixel_size(if compacto { 32 } else { 64 });
         let nome = gtk::Label::builder()
             .label(&a.nome)
             .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -610,7 +610,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .margin_start(24)
         .margin_end(24)
         .build();
-    let grupos = [("Windows", "ferramentas", 3), ("Programas", "programas", 7)].map(
+    let grupos = [("Windows", "ferramentas", 3), ("Programas", "programas", 8)].map(
         |(titulo, classe, colunas)| {
             let titulo = gtk::Label::builder()
                 .label(titulo)
@@ -633,8 +633,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         },
     );
     let largura = adw::Clamp::builder()
-        .maximum_size(1000)
-        .tightening_threshold(1000)
+        .maximum_size(1160)
+        .tightening_threshold(1160)
         .child(&lista)
         .build();
     let rolagem = gtk::ScrolledWindow::builder()
@@ -751,13 +751,24 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     conteudo.add_bottom_bar(&base);
     let avisos = adw::ToastOverlay::new();
     avisos.set_child(Some(&conteudo));
+    // Num monitor menor, sobra uma margem. Quem centraliza é o GNOME.
+    let (largura, altura) = gdk::Display::default()
+        .and_then(|tela| tela.monitors().item(0).and_downcast::<gdk::Monitor>())
+        .map_or((1280, 880), |m| {
+            let area = m.geometry();
+            (
+                (area.width() * 9 / 10).min(1280),
+                (area.height() * 8 / 10).min(880),
+            )
+        });
     let janela = adw::ApplicationWindow::builder()
         .application(app)
         .title(TITULO)
         .icon_name(ID)
-        .default_width(820)
-        .default_height(660)
-        .css_classes(["painel"])
+        .default_width(largura)
+        .default_height(altura)
+        // A primeira é a padrão, que esta lista substituiria.
+        .css_classes(["background", "painel"])
         .content(&avisos)
         .build();
 

@@ -2,20 +2,32 @@
 use crate::config::Tema;
 use adw::{gdk, gtk};
 
-/// fundo, barra, cartão, botão, texto, borda, ligado
-fn paleta(tema: Tema) -> [&'static str; 7] {
+/// fundo, barra, cartão, botão, texto, borda, ligado, topo e base do degradê
+fn paleta(tema: Tema) -> [&'static str; 9] {
     match tema {
         Tema::Preto => [
-            "#1b1b1d", "#222225", "#262629", "#36363a", "#f2f2f3", "#343438", "#4cc38a",
+            "#343438", "#3a3a3f", "#46464c", "#56565d", "#f4f4f5", "#55555c", "#5bd199", "#404046",
+            "#2e2e32",
         ],
         Tema::Branco => [
-            "#fafafa", "#ffffff", "#ffffff", "#e8e8ea", "#1d1d1f", "#dcdce0", "#1c8f58",
+            "#fafafa", "#ffffff", "#ffffff", "#e8e8ea", "#1d1d1f", "#dcdce0", "#1c8f58", "#ffffff",
+            "#ececf0",
         ],
     }
 }
 
 fn css(tema: Tema) -> String {
-    let [fundo, barra, cartao, botao, texto, borda, ligado] = paleta(tema);
+    let [
+        fundo,
+        barra,
+        cartao,
+        botao,
+        texto,
+        borda,
+        ligado,
+        topo,
+        base,
+    ] = paleta(tema);
     format!(
         ":root {{
             --window-bg-color: {fundo}; --window-fg-color: {texto};
@@ -50,17 +62,19 @@ fn css(tema: Tema) -> String {
         button.text-button:not(.suggested-action):not(.destructive-action):hover {{
             background: {borda};
         }}
-        .painel headerbar, .painel toolbarview > .top-bar, .painel toolbarview > .bottom-bar {{
-            background: {fundo};
+        window.painel.background {{ background: linear-gradient(to bottom, {topo}, {base}); }}
+        .painel headerbar, .painel toolbarview > .top-bar, .painel toolbarview > .bottom-bar,
+        .painel scrolledwindow > viewport, .painel statuspage {{
+            background: transparent;
         }}
         .painel headerbar button.flat label {{ font-weight: 500; }}
         .painel toolbarview > .bottom-bar {{ border-top: 1px solid {borda}; }}
-        .painel .grupo {{ font-weight: 600; opacity: 0.7; margin: 16px 0 10px; }}
+        .painel .grupo {{ font-weight: 600; opacity: 0.7; margin: 20px 0 12px; }}
         .painel flowboxchild {{
-            padding: 14px 8px; border-radius: 12px; transition: background-color 150ms ease-out;
+            padding: 18px 8px; border-radius: 12px; transition: background-color 150ms ease-out;
         }}
         .painel .ferramentas > flowboxchild {{
-            padding: 11px 14px; background-color: {cartao}; box-shadow: inset 0 0 0 1px {borda};
+            padding: 14px 16px; background-color: {cartao}; box-shadow: inset 0 0 0 1px {borda};
         }}
         .painel flowboxchild:hover {{ background-color: mix({cartao}, {texto}, 0.07); }}
         .painel flowboxchild:active {{ background-color: mix({cartao}, {texto}, 0.13); }}
