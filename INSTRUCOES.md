@@ -74,7 +74,57 @@ Para lançar uma versão nova, peça:
 
 > Prepare a versão 0.2.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
 
-## 5. Levar para outro sistema
+## 5. Salvar a senha, testar e criar os atalhos
+
+Faça isto depois de instalar o Windows e executar o `preparar.cmd`, como explica o [README.md](README.md).
+Siga a ordem: os atalhos dependem da senha e da conexão.
+
+1. **Informe o usuário do Windows.** Rode o comando e preencha o campo em **Integração**:
+
+   ```bash
+   janela ajustes
+   ```
+
+2. **Salve a senha.** Digite o comando exatamente assim, sem pôr a senha nele:
+
+   ```bash
+   janela senha
+   ```
+
+   Ele pergunta a senha em seguida, e nada aparece enquanto você digita. Use a senha da conta do Windows,
+   não o PIN. Ela fica no chaveiro do GNOME. Se você trocar a senha no Windows, rode de novo.
+
+3. **Teste a conexão** com o Bloco de Notas:
+
+   ```bash
+   janela abrir --cliente freerdp notepad.exe
+   ```
+
+   Ele deve abrir em janela própria, sem pedir senha. O `--cliente freerdp` é opcional, porque já é o padrão.
+
+4. **Crie os atalhos.** Feche antes os programas do Windows, porque o comando tira as janelas da tela:
+
+   ```bash
+   janela atalhos
+   ```
+
+   Pode levar até 2 minutos. No fim, ele mostra a lista criada, e os programas aparecem no menu do Ubuntu.
+   **Rode de novo sempre que instalar ou remover um programa no Windows**, como o Office.
+
+5. **Abra pelo atalho**, no menu do Ubuntu ou no terminal:
+
+   ```bash
+   janela abrir word
+   ```
+
+| Se aparecer | Faça |
+|---|---|
+| "senha do Windows não salva" | `janela senha` |
+| "o Windows recusou o usuário ou a senha" | confira o usuário nos Ajustes e rode `janela senha` |
+| "o Windows não aceitou a conexão" | espere: o Windows pode estar se atualizando |
+| "falta o secret-tool" | `sudo apt install libsecret-tools` |
+
+## 6. Levar para outro sistema
 
 Só o Ubuntu 26.04 em Intel/AMD de 64 bits foi testado. Trabalhe **no computador de destino**, com uma cópia
 do projeto:
@@ -90,7 +140,7 @@ do projeto:
 | Linux ARM64 | alta: exige Windows ARM e outra máquina virtual |
 | macOS | muito alta: quase outro programa |
 
-## 6. Recriar do zero
+## 7. Recriar do zero
 
 Se você perdeu o código, mas tem os documentos, crie uma pasta vazia, ponha nela `CLAUDE.md`,
 `ARQUITETURA.md`, `README.md` e a pasta `docs`, e peça:
@@ -101,7 +151,7 @@ Se você perdeu o código, mas tem os documentos, crie uma pasta vazia, ponha ne
 O resultado terá o mesmo comportamento, mas não o mesmo código. Se já existir uma VM em
 `~/.local/share/janela`, avise o agente de que ela deve ser reaproveitada, não recriada.
 
-## 7. Conferir antes de confiar
+## 8. Conferir antes de confiar
 
 Depois de qualquer mudança, teste no Windows real, com um documento sem importância:
 
@@ -113,7 +163,7 @@ Depois de qualquer mudança, teste no Windows real, com um documento sem import�
 - [ ] Dois programas ficam abertos ao mesmo tempo.
 - [ ] `janela desligar` termina, e o Windows liga normalmente depois.
 
-## 8. Voltar atrás
+## 9. Voltar atrás
 
 Veja as versões salvas e peça ajuda ao agente para desfazer:
 
