@@ -1,0 +1,35 @@
+# Histórico de mudanças
+
+As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). Mudanças ainda não
+publicadas entram em "Não publicado".
+
+## Não publicado
+
+## 0.1.0 - 2026-12-27
+
+Primeira versão.
+
+### Adicionado
+
+- Criação da VM Windows a partir de uma ISO, com UEFI, Secure Boot e TPM 2.0.
+- ISO de preparação que ativa RDP e RemoteApp no Windows Pro.
+- Programas do Windows em janelas próprias, pelo FreeRDP. O IronRDP pode ser usado com `--cliente`.
+- Atalhos com o ícone original, criados a partir dos programas do Menu Iniciar.
+- Documentos do Word, Excel e PowerPoint com dois cliques.
+- Senha do Windows no chaveiro do GNOME.
+- Janela de Ajustes em GTK4: sistema, disco, snapshots, integração, aplicativos, rede e avançado.
+- Desligamento quando ocioso e início com o Ubuntu.
+- Pacote `.deb`.
+
+### Corrigido durante o desenvolvimento
+
+- Socket do TPM em local bloqueado pelo AppArmor.
+- As duas ISOs no mesmo canal IDE, o que impedia a VM de ligar.
+- Ícone errado no Dock com dois ou mais programas abertos.
+- Erro sem explicação quando o Windows recusa a conexão, por exemplo durante uma atualização.
+
+### Ainda sem teste no Windows real
+
+- Aumentar, mudar de lugar e restaurar snapshots do disco (testados só num disco vazio).
+- Som, microfone, impressoras, escala e desligamento quando ocioso.
+- `janela desligar` com o Windows instalado.

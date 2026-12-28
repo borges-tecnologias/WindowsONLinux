@@ -13,4 +13,5 @@ Atalhos, ícones e senha no chaveiro foram adiantados da etapa 2; falta testá-l
 Com os atalhos: senha pelo chaveiro e ícones extraídos, certo. Dois programas juntos: a conexão nova
 assume as janelas da anterior em alguns segundos, sem fechá-las, e cada uma mantém seu atalho.
 
-Resultados no Word: pendentes.
+Word e Excel: documentos com espaço, acento e vírgula no nome abriram com `gio open`.
+Falta registrar: acentos ao digitar, copiar e colar, salvar em Documentos, nitidez e som.

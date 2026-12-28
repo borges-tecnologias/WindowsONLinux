@@ -1,0 +1,140 @@
+# Arquitetura
+
+O `janela` é um único binário Rust que coordena programas prontos. Ele não emula hardware nem
+implementa RDP.
+
+```
+atalho .desktop ─► janela abrir word doc.docx
+                      │
+                      ├─ vm.rs ──► swtpm + QEMU/KVM ──► Windows Pro
+                      │              controle por QMP        ▲
+                      ├─ rdp.rs ─► xfreerdp3 ── RDP em 127.0.0.1
+                      │              │
+                      └─ dock.rs ◄── janelas X11 (XWayland) no GNOME
+```
+
+## Módulos
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `src/main.rs` | linha de comando, notificação de erros, vigia de ociosidade |
+| `src/config.rs` | `Config` (TOML), validação, `Host`, `Caminhos` |
+| `src/qemu.rs` | monta os argumentos do QEMU e do swtpm; funções puras |
+| `src/preparo.rs` | cria disco e UEFI; gera a ISO JANELA |
+| `src/vm.rs` | liga, desliga, estado, espera do RDP, trava de uso |
+| `src/rdp.rs` | argumentos do cliente RDP, senha, caminhos do Windows, códigos de saída |
+| `src/atalhos.rs` | lista programas, grava `.desktop`, associa tipos de arquivo |
+| `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
+| `src/disco.rs` | aumentar, copiar e snapshots |
+| `src/ajustes.rs` | interface GTK4/libadwaita |
+| `windows/preparar.ps1` | roda uma vez no Windows: ativa RDP, RemoteApp e firewall |
+| `windows/listar.ps1` | roda no Windows a cada `janela atalhos`: programas e ícones |
+| `empacotar.sh` | gera o `.deb` |
+
+Os scripts de `windows/` são embutidos no binário com `include_str!`.
+
+## Fluxos
+
+**Instalar.** `criar_vm` reserva o disco com `create_new`, copia as variáveis UEFI e chama o `qemu-img`.
+Depois a VM liga com duas ISOs: a do Windows em `ide.0` e a JANELA em `ide.1`.
+
+**Abrir um programa.** Converte o arquivo para `\\tsclient\<pasta>\...`, liga a VM se preciso, espera uma
+resposta RDP real, busca a senha no chaveiro e inicia o `xfreerdp3` com a senha pela entrada padrão.
+Enquanto ele roda, `dock.rs` acompanha as janelas.
+
+**Atualizar atalhos.** Abre o PowerShell como RemoteApp, compartilhando só a pasta `troca`. O script grava
+`lista.json` e os PNGs ali. O `janela` valida tudo e escreve os `.desktop`.
+
+**Desligar quando ocioso.** Cada `abrir` mantém uma trava compartilhada em `uso.lock`. Ao terminar, inicia
+um processo que espera o prazo e só desliga se ninguém tiver a trava, ninguém tiver usado a VM nesse
+período e ela não estiver com `--tela`.
+
+## Arquivos em uso
+
+| Caminho | Conteúdo |
+|---|---|
+| `~/.config/janela/config.toml` | configuração |
+| `~/.local/share/janela/` | disco, `uefi-vars.fd`, `tpm/`, `preparo.iso`, `atalhos.json`, `icones/`, `troca/`, `swtpm.log` |
+| `$XDG_RUNTIME_DIR/janela/` | `qmp.sock`, `qemu.pid`, `uso.lock` |
+| `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Ajustes.desktop` |
+| Chaveiro | senha, com o atributo `aplicativo=janela` |
+
+## Decisões e motivos
+
+| Decisão | Motivo |
+|---|---|
+| QEMU/KVM em vez de hipervisor próprio | UEFI, TPM, vídeo e disco já prontos e mantidos |
+| RDP em vez de SPICE, VNC ou Looking Glass | só o RDP entrega cada programa como janela separada |
+| FreeRDP como padrão | no Linux, o `ironrdp-viewer` 0.2.0 não compartilha pastas |
+| Disco NVMe e rede e1000e | o instalador do Windows reconhece os dois sem driver extra |
+| Uma ISO por canal IDE | cada canal do q35 aceita uma unidade |
+| Socket do TPM em `~/.local/share` | o AppArmor do Ubuntu bloqueia o swtpm em `$XDG_RUNTIME_DIR/janela` |
+| Resposta X.224, e não só porta aberta | o QEMU aceita a conexão antes de o Windows subir |
+| Desligar sem forçar | forçar poderia corromper documentos |
+| Classe da janela pelo final do título | o FreeRDP não informa de qual programa é cada janela |
+
+**Uma conexão por usuário.** O Windows Pro mantém uma sessão. Cada `abrir` cria uma conexão, que assume
+as janelas da anterior e dá a todas a mesma classe. Por isso existe o `dock.rs`, e por isso as janelas
+somem por instantes. A solução definitiva seria um processo único com uma conexão só, provavelmente
+usando as bibliotecas do IronRDP.
+
+**Vírgulas e aspas no FreeRDP.** `/app:` separa subopções por vírgula. O caminho entre aspas duplas, como
+última subopção, aceita vírgulas. Apóstrofos não têm escape que funcione, então são recusados.
+
+## Segurança
+
+- RDP e portas extras escutam só em `127.0.0.1`.
+- A senha nunca vai em argumento, log ou TOML.
+- O Windows é tratado como não confiável: nomes viram `id()` com `[a-z0-9-]`, ícones precisam ser PNG,
+  e o `.desktop` chama `janela abrir <id>`, nunca um comando vindo do Windows.
+- `caminho_windows` resolve links antes de verificar se o arquivo está numa pasta compartilhada.
+- O Windows pode ler e alterar tudo nas pastas compartilhadas. Não compartilhe a pasta pessoal inteira.
+- O certificado RDP usa confiança no primeiro uso (`/cert:tofu`).
+
+## Levar para outro sistema
+
+Só o Ubuntu 26.04 em x86_64 foi testado. O restante são orientações, não suporte existente.
+
+### Pontos presos ao sistema
+
+| Onde | O que depende | O que mudar |
+|---|---|---|
+| `qemu.rs`, `preparo.rs` | arquivos `/usr/share/OVMF/OVMF_*_4M*.fd` | nomes, pastas e formatos variam por distribuição |
+| `qemu.rs` | `accel=kvm`, `q35`, `smm`, opções `hv_*` | acelerador e máquina da plataforma |
+| `vm.rs` | `qemu-system-x86_64`, `/proc/<pid>/cmdline` | nome do binário e leitura de processos |
+| `vm.rs`, `disco.rs`, `preparo.rs` | sockets Unix, `process_group`, `df`, `cp --sparse` | equivalentes da plataforma |
+| `config.rs` | `/proc/meminfo`, `XDG_RUNTIME_DIR` | leitura de RAM e pasta de execução |
+| `rdp.rs` | `xfreerdp3`, `secret-tool` | nome do cliente e chaveiro |
+| `atalhos.rs`, `ajustes.rs` | `.desktop`, `xdg-mime`, `autostart` | menu e associações |
+| `dock.rs` | X11/XWayland, instância `RAIL` | identificação das janelas |
+| `preparo.rs`, `rdp.rs` | mensagens com `apt install` | gerenciador de pacotes |
+| `empacotar.sh` | `dpkg-deb` | formato do pacote |
+
+### Por destino
+
+- **Debian e derivados:** o mais próximo. Confira os nomes dos pacotes e a versão do FreeRDP; o binário
+  precisa se chamar `xfreerdp3`.
+- **Fedora, Arch, openSUSE:** adapte os caminhos do OVMF, os nomes dos pacotes e o empacotamento. No Fedora,
+  verifique também o SELinux com o swtpm.
+- **KDE e outros ambientes:** `secret-tool` precisa de um serviço compatível com o Secret Service. Teste os
+  ícones e as associações.
+- **Linux ARM64:** exige Windows ARM, máquina `virt`, firmware AArch64 e outros dispositivos. É um porte.
+- **macOS:** exige outro acelerador (`hvf`), Keychain, menu e identificação de janelas. É quase outro
+  programa; só `config.rs` e parte de `rdp.rs` se aproveitam bem.
+- **Windows:** não faz sentido, porque os programas já rodam nele.
+
+### Ordem sugerida
+
+1. Faça `cargo test` passar no destino.
+2. Confirme à mão que o QEMU liga com os argumentos de `args_qemu`.
+3. Instale o Windows e abra o `notepad.exe`.
+4. Só depois adapte atalhos, ícones, associações e pacote.
+
+Quando houver um segundo sistema funcionando, separe o que varia num módulo de plataforma. Antes disso,
+seria abstração sem uso.
+
+## Próximos passos possíveis
+
+- Uma conexão RDP para todos os programas.
+- RTX dedicada: exige vídeo integrado ativo na BIOS e o monitor ligado à placa-mãe.
+- Comando de backup, USB e atualização automática dos atalhos.
