@@ -26,7 +26,9 @@ atalho .desktop ─► janela abrir word doc.docx
 | `src/atalhos.rs` | lista programas, grava `.desktop`, associa tipos de arquivo |
 | `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
 | `src/disco.rs` | aumentar, copiar e snapshots |
-| `src/ajustes.rs` | interface GTK4/libadwaita |
+| `src/painel.rs` | app Janela: programas, estado, instalação e acesso aos Ajustes |
+| `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `janela ajustes` |
+| `dados/` | ícone e `.desktop` do app |
 | `windows/preparar.ps1` | roda uma vez no Windows: ativa RDP, RemoteApp e firewall |
 | `windows/listar.ps1` | roda no Windows a cada `janela atalhos`: programas e ícones |
 | `empacotar.sh` | gera o `.deb` |
@@ -49,6 +51,9 @@ Enquanto ele roda, `dock.rs` acompanha as janelas.
 um processo que espera o prazo e só desliga se ninguém tiver a trava, ninguém tiver usado a VM nesse
 período e ela não estiver com `--tela`.
 
+**App gráfico.** Há uma instância só, com o ID `br.janela.Janela`. Ele abre cada programa num processo
+`janela abrir` separado, então fechar o app não fecha os programas.
+
 ## Arquivos em uso
 
 | Caminho | Conteúdo |
@@ -56,7 +61,7 @@ período e ela não estiver com `--tela`.
 | `~/.config/janela/config.toml` | configuração |
 | `~/.local/share/janela/` | disco, `uefi-vars.fd`, `tpm/`, `preparo.iso`, `atalhos.json`, `icones/`, `troca/`, `swtpm.log` |
 | `$XDG_RUNTIME_DIR/janela/` | `qmp.sock`, `qemu.pid`, `uso.lock` |
-| `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Ajustes.desktop` |
+| `~/.local/share/applications/` | `janela-<id>.desktop`, `br.janela.Janela.desktop` (só sem o pacote) |
 | Chaveiro | senha, com o atributo `aplicativo=janela` |
 
 ## Decisões e motivos

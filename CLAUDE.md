@@ -80,7 +80,7 @@ o comando `screendump` do QMP em `$XDG_RUNTIME_DIR/janela/qmp.sock`.
 ## Recriar do zero
 
 Siga esta ordem e só avance quando a etapa funcionar: `config` e `qemu` → `preparo` e `vm` → instalar o
-Windows → `rdp` com o `notepad.exe` → `atalhos` e `dock` → arquivos com dois cliques → `ajustes` → pacote.
+Windows → `rdp` com o `notepad.exe` → `atalhos` e `dock` → arquivos com dois cliques → `ajustes` → `painel` → pacote.
 O desenho original está em `docs/superpowers/specs/`; onde ele divergir, vale o `ARQUITETURA.md`.
 
 Para outro sistema operacional, siga "Levar para outro sistema" em `ARQUITETURA.md`.

@@ -64,22 +64,23 @@ WLOG_LEVEL=INFO janela abrir notepad.exe
 ```bash
 cargo test
 ./empacotar.sh
-sudo apt install ./target/janela_0.1.0_amd64.deb
-janela ajustes
+sudo apt install ./target/janela_0.2.0_amd64.deb
+janela
 ```
 
-O último comando atualiza os atalhos. Troque `0.1.0` pela versão gerada.
+O último comando abre o app e atualiza os atalhos. Troque `0.2.0` pela versão gerada.
 
 Para lançar uma versão nova, peça:
 
-> Prepare a versão 0.2.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
+> Prepare a versão 0.3.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
 
 ## 5. Salvar a senha, testar e criar os atalhos
 
 Faça isto depois de instalar o Windows e executar o `preparar.cmd`, como explica o [README.md](README.md).
 Siga a ordem: os atalhos dependem da senha e da conexão.
 
-1. **Informe o usuário do Windows.** Rode o comando e preencha o campo em **Integração**:
+1. **Informe o usuário do Windows.** Rode o comando e preencha o campo em **Integração**.
+   No app Janela, os Ajustes ficam na engrenagem:
 
    ```bash
    janela ajustes

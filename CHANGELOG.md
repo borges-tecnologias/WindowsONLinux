@@ -5,6 +5,19 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.2.0 - 2026-12-27
+
+### Adicionado
+
+- App Janela: grade com os programas do Windows, botão de ligar e desligar e instalação pela ISO.
+- Ícone próprio.
+
+### Mudado
+
+- Os Ajustes agora são abertos pela engrenagem do app Janela, e não por um item separado no menu.
+  O comando `janela ajustes` continua igual.
+- `janela` sem comando abre o app.
+
 ## 0.1.0 - 2026-12-27
 
 Primeira versão.

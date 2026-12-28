@@ -14,7 +14,7 @@ O `janela` não inclui o Windows nem o Office: você usa sua ISO e suas licença
 
 ## Instalar
 
-    sudo apt install ./janela_0.1.0_amd64.deb
+    sudo apt install ./janela_0.2.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -31,10 +31,19 @@ O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 5. Guarde a senha no chaveiro com `janela senha`.
 6. Instale seus programas no Windows, feche-os e rode `janela atalhos`.
 
+## O app Janela
+
+Abra **Janela** no menu do Ubuntu ou rode `janela`. Nele você abre os programas, liga e desliga o Windows
+e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela procura programas novos e mostra a área de
+trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a partir da ISO.
+
 ## Comandos
+
+Tudo também funciona pelo terminal.
 
 | Comando | O que faz |
 |---|---|
+| `janela` | abre o app |
 | `janela instalar <ISO>` | cria a VM e abre o instalador do Windows |
 | `janela iniciar` | liga a VM |
 | `janela iniciar --tela` | liga mostrando a área de trabalho |
