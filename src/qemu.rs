@@ -70,11 +70,14 @@ pub fn args_qemu(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Vec<OsS
         ),
     );
     opt!("-device", "nvme,drive=disco,serial=janela,bootindex=2");
-    for (id, iso, ordem) in [("windows", midia.windows, 1), ("preparo", midia.preparo, 3)] {
+    for (id, iso, canal, ordem) in [
+        ("windows", midia.windows, "ide.0", 1),
+        ("preparo", midia.preparo, "ide.1", 3),
+    ] {
         if let Some(iso) = iso {
             let prefixo = format!("if=none,id={id},media=cdrom,format=raw,readonly=on,file=");
             opt("-drive", &com_caminho(&prefixo, iso));
-            opt!("-device", "ide-cd,drive={id},bootindex={ordem}");
+            opt!("-device", "ide-cd,drive={id},bus={canal},bootindex={ordem}");
         }
     }
 
@@ -175,6 +178,19 @@ mod testes {
         );
         assert!(l.contains("file=/vm/a,,b.qcow2"));
         assert!(l.contains("file=/iso/w,,11.iso"));
+    }
+    #[test]
+    fn cada_iso_tem_seu_canal() {
+        let iso = Path::new("/a.iso");
+        let l = linha_com(
+            &cfg(),
+            &Midia {
+                windows: Some(iso),
+                preparo: Some(iso),
+            },
+            true,
+        );
+        assert!(l.contains("drive=windows,bus=ide.0") && l.contains("drive=preparo,bus=ide.1"));
     }
     #[test]
     fn sem_tpm_nao_cita_tpm() {
