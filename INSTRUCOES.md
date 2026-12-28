@@ -64,15 +64,15 @@ WLOG_LEVEL=INFO windows abrir notepad.exe
 ```bash
 cargo test
 ./empacotar.sh
-sudo apt install ./target/windows_0.9.1_amd64.deb
+sudo apt install ./target/windows_0.10.0_amd64.deb
 windows
 ```
 
-O último comando abre o app e atualiza os atalhos. Troque `0.9.1` pela versão gerada.
+O último comando abre o app e atualiza os atalhos. Troque `0.10.0` pela versão gerada.
 
 Para lançar uma versão nova, peça:
 
-> Prepare a versão 0.10.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
+> Prepare a versão 0.11.0 seguindo "Ao terminar uma mudança" do CLAUDE.md.
 
 ## 5. Salvar a senha, testar e criar os atalhos
 

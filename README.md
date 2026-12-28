@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.9.1_amd64.deb
+    sudo apt install ./windows_0.10.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 

@@ -4,8 +4,9 @@ use crate::backup::{Andamento, Avisar, Cancelado};
 use crate::config::{Caminhos, Config, Host, Tema, home};
 use crate::{atalhos, atualizacao, rdp, tema, vm};
 use adw::prelude::*;
-use adw::{gio, glib, gtk};
+use adw::{gdk, gio, glib, gtk};
 use anyhow::{Context, Result};
+use gtk::gdk_pixbuf::Pixbuf;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -23,7 +24,9 @@ struct Painel {
     janela: adw::ApplicationWindow,
     avisos: adw::ToastOverlay,
     pilha: gtk::Stack,
-    grade: gtk::FlowBox,
+    /// As ferramentas do Windows e os programas, cada grupo com o seu título.
+    grupos: [(gtk::Label, gtk::FlowBox); 2],
+    luz: gtk::Box,
     estado: gtk::Label,
     energia: gtk::Button,
     ocupado: Cell<bool>,
@@ -118,6 +121,11 @@ impl Painel {
             (_, true) => "Windows ligado",
             _ => "Windows desligado",
         });
+        if ligada {
+            self.luz.add_css_class("ligada");
+        } else {
+            self.luz.remove_css_class("ligada");
+        }
         self.energia
             .set_label(if ligada { "Desligar" } else { "Ligar" });
         self.energia.set_sensitive(instalada && !self.ocupado.get());
@@ -149,11 +157,15 @@ impl Painel {
         self.pilha
             .set_visible_child_name(self.pagina.get().unwrap_or(padrao));
         if *self.mostrados.borrow() != lista {
-            while let Some(antigo) = self.grade.first_child() {
-                self.grade.remove(&antigo);
-            }
-            for a in &lista {
-                self.grade.append(&self.bloco(a));
+            for (i, (titulo, grade)) in self.grupos.iter().enumerate() {
+                while let Some(antigo) = grade.first_child() {
+                    grade.remove(&antigo);
+                }
+                let do_grupo = lista.iter().filter(|a| a.fixo.is_some() == (i == 0));
+                do_grupo.for_each(|a| grade.append(&self.bloco(a)));
+                let tem = grade.first_child().is_some();
+                titulo.set_visible(tem);
+                grade.set_visible(tem);
             }
             self.mostrados.replace(lista);
         }
@@ -165,32 +177,33 @@ impl Painel {
             .caminhos
             .dados
             .join(format!("icones/{}.png", atalhos::id(&a.nome)));
-        let icone = if png.exists() {
-            gtk::Image::from_file(png)
-        } else {
-            gtk::Image::from_icon_name(a.icone_do_tema())
+        let compacto = a.fixo.is_some();
+        let icone = match Pixbuf::from_file(&png) {
+            Ok(imagem) => {
+                gtk::Image::from_paintable(Some(&gdk::Texture::for_pixbuf(&sem_moldura(imagem))))
+            }
+            Err(_) => gtk::Image::from_icon_name(a.icone_do_tema()),
         };
-        icone.set_pixel_size(64);
+        icone.set_pixel_size(if compacto { 32 } else { 56 });
         let nome = gtk::Label::builder()
             .label(&a.nome)
-            .wrap(true)
-            .lines(2)
             .ellipsize(gtk::pango::EllipsizeMode::End)
-            .justify(gtk::Justification::Center)
-            .max_width_chars(14)
             .build();
-        let caixa = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .spacing(8)
-            .margin_top(12)
-            .margin_bottom(12)
-            .margin_start(8)
-            .margin_end(8)
-            .build();
+        let caixa = gtk::Box::builder().spacing(12).build();
+        if compacto {
+            nome.set_xalign(0.0);
+        } else {
+            caixa.set_orientation(gtk::Orientation::Vertical);
+            nome.set_wrap(true);
+            nome.set_lines(2);
+            nome.set_justify(gtk::Justification::Center);
+            nome.set_max_width_chars(12);
+        }
         caixa.append(&icone);
         caixa.append(&nome);
         let bloco = gtk::FlowBoxChild::builder()
             .child(&caixa)
+            .name(atalhos::id(&a.nome))
             .tooltip_text(&a.nome)
             .build();
         bloco.update_property(&[gtk::accessible::Property::Label(&a.nome)]);
@@ -510,6 +523,25 @@ impl Painel {
     }
 }
 
+/// Sem um ícone grande, o Windows manda um de 48 pixels perdido no meio de uma moldura de 256.
+fn sem_moldura(imagem: Pixbuf) -> Pixbuf {
+    const MEIO: std::ops::Range<usize> = 100..156;
+    if (imagem.width(), imagem.height(), imagem.n_channels()) != (256, 256, 4) {
+        return imagem;
+    }
+    let (bytes, linha) = (imagem.read_pixel_bytes(), imagem.rowstride() as usize);
+    // A moldura fica nos primeiros pixels de cada lado.
+    let vazio = (6..250).all(|y| {
+        (6..250)
+            .all(|x| MEIO.contains(&x) && MEIO.contains(&y) || bytes[y * linha + x * 4 + 3] == 0)
+    });
+    if vazio {
+        imagem.new_subpixbuf(100, 100, 56, 56)
+    } else {
+        imagem
+    }
+}
+
 /// O ícone mostra para qual tema o clique leva.
 fn mostrar_tema(botao: &gtk::Button, atual: Tema) {
     let (icone, texto) = match atual {
@@ -543,6 +575,13 @@ fn abrir_separado(argumentos: &[&str]) -> Result<()> {
     Ok(())
 }
 
+fn com_icone(icone: &str, rotulo: &str) -> adw::ButtonContent {
+    adw::ButtonContent::builder()
+        .icon_name(icone)
+        .label(rotulo)
+        .build()
+}
+
 fn pagina_vazia(
     icone: &str,
     titulo: &str,
@@ -564,20 +603,43 @@ fn pagina_vazia(
 }
 
 fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
-    let grade = gtk::FlowBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .homogeneous(true)
-        .min_children_per_line(2)
-        .max_children_per_line(8)
-        .valign(gtk::Align::Start)
+    let lista = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
         .margin_top(12)
-        .margin_bottom(12)
-        .margin_start(12)
-        .margin_end(12)
+        .margin_bottom(24)
+        .margin_start(24)
+        .margin_end(24)
+        .build();
+    let grupos = [("Windows", "ferramentas", 3), ("Programas", "programas", 7)].map(
+        |(titulo, classe, colunas)| {
+            let titulo = gtk::Label::builder()
+                .label(titulo)
+                .xalign(0.0)
+                .accessible_role(gtk::AccessibleRole::Heading)
+                .css_classes(["grupo"])
+                .build();
+            let grade = gtk::FlowBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .homogeneous(true)
+                .min_children_per_line(2)
+                .max_children_per_line(colunas)
+                .row_spacing(8)
+                .column_spacing(8)
+                .css_classes([classe])
+                .build();
+            lista.append(&titulo);
+            lista.append(&grade);
+            (titulo, grade)
+        },
+    );
+    let largura = adw::Clamp::builder()
+        .maximum_size(1000)
+        .tightening_threshold(1000)
+        .child(&lista)
         .build();
     let rolagem = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
-        .child(&grade)
+        .child(&largura)
         .build();
     let (vazia, procurar) = pagina_vazia(
         "view-app-grid-symbolic",
@@ -620,11 +682,13 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .build();
     let topo = adw::HeaderBar::new();
     let executar = gtk::Button::builder()
-        .label("Executar…")
+        .child(&com_icone("system-run-symbolic", "Executar…"))
+        .css_classes(["flat"])
         .tooltip_text("Executar um programa pelo caminho")
         .build();
     let no_windows = gtk::Button::builder()
-        .label("Procurar…")
+        .child(&com_icone("folder-open-symbolic", "Procurar…"))
+        .css_classes(["flat"])
         .tooltip_text("Escolher um programa dentro do Windows")
         .build();
     topo.pack_start(&executar);
@@ -639,12 +703,17 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     let estado = gtk::Label::builder().hexpand(true).xalign(0.0).build();
     let energia = gtk::Button::new();
     let rodape = gtk::Box::builder()
-        .spacing(12)
-        .margin_top(8)
-        .margin_bottom(8)
-        .margin_start(16)
-        .margin_end(16)
+        .spacing(10)
+        .margin_top(10)
+        .margin_bottom(10)
+        .margin_start(24)
+        .margin_end(24)
         .build();
+    let luz = gtk::Box::builder()
+        .valign(gtk::Align::Center)
+        .css_classes(["luz"])
+        .build();
+    rodape.append(&luz);
     rodape.append(&estado);
     let cancelar = gtk::Button::builder()
         .label("Cancelar")
@@ -672,8 +741,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     let barra = gtk::ProgressBar::builder()
         .visible(false)
         .margin_top(12)
-        .margin_start(16)
-        .margin_end(16)
+        .margin_start(24)
+        .margin_end(24)
         .build();
     barra.update_property(&[gtk::accessible::Property::Label("Andamento")]);
     let base = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -686,8 +755,9 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .application(app)
         .title(TITULO)
         .icon_name(ID)
-        .default_width(760)
-        .default_height(600)
+        .default_width(820)
+        .default_height(660)
+        .css_classes(["painel"])
         .content(&avisos)
         .build();
 
@@ -696,7 +766,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         janela,
         avisos,
         pilha,
-        grade,
+        grupos,
+        luz,
         estado,
         energia,
         ocupado: Cell::new(false),
@@ -789,15 +860,17 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         acao.connect_activate(move |_, _| f());
         p.janela.add_action(&acao);
     }
-    p.grade.connect_child_activated({
+    for (_, grade) in &p.grupos {
         let p = p.clone();
-        move |_, bloco| {
-            let atalho = p.mostrados.borrow().get(bloco.index() as usize).cloned();
+        grade.connect_child_activated(move |_, bloco| {
+            let id = bloco.widget_name();
+            let achado = |a: &&atalhos::Atalho| atalhos::id(&a.nome) == id;
+            let atalho = p.mostrados.borrow().iter().find(achado).cloned();
             if let Some(atalho) = atalho {
                 p.abrir_programa(&atalho);
             }
-        }
-    });
+        });
+    }
     p.janela.connect_close_request({
         let p = p.clone();
         move |janela| {
@@ -924,4 +997,23 @@ pub fn abrir(caminhos: Caminhos, direto_nos_ajustes: bool) -> Result<()> {
 /// Onde o ícone do app fica quando ele roda sem o pacote instalado.
 pub fn icone_local(home: &Path) -> PathBuf {
     home.join(format!(".local/share/icons/hicolor/scalable/apps/{ID}.svg"))
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use gtk::gdk_pixbuf::Colorspace;
+
+    #[test]
+    fn so_o_icone_pequeno_perde_a_moldura() {
+        let icone = |x, lado| {
+            let i = Pixbuf::new(Colorspace::Rgb, true, 8, 256, 256).unwrap();
+            i.fill(0);
+            i.new_subpixbuf(0, 0, 256, 1).fill(0x26);
+            i.new_subpixbuf(x, x, lado, lado).fill(0xff0000ff);
+            sem_moldura(i).width()
+        };
+        assert_eq!(icone(104, 48), 56);
+        assert_eq!(icone(20, 216), 256);
+    }
 }

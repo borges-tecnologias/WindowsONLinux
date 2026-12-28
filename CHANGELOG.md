@@ -5,6 +5,17 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.10.0 - 2026-12-28
+
+### Mudado
+
+- Tela principal redesenhada: as ferramentas do Windows ficam em blocos compactos no topo, e os programas, numa
+  grade separada. Um ponto ao lado do estado mostra se o Windows está ligado.
+
+### Corrigido
+
+- Alguns programas apareciam com um ícone minúsculo dentro de uma moldura.
+
 ## 0.9.1 - 2026-12-28
 
 ### Corrigido
