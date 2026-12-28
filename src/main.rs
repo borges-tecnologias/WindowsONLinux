@@ -345,9 +345,9 @@ fn executar(cli: Cli) -> Result<()> {
                 // Instaladores costumam pedir administrador.
                 &rdp::abrir_uma_vez(&e.programa, &argumentos, false)?,
                 None,
-                "janela-executar",
+                "janela-arquivo",
             )?;
-            abrir_janela(&c, &p, cliente, comando, "janela-executar")?;
+            abrir_janela(&c, &p, cliente, comando, "janela-arquivo")?;
         }
         Comando::Procurar => {
             let cliente = rdp::Cliente::Freerdp;
@@ -357,9 +357,9 @@ fn executar(cli: Cli) -> Result<()> {
                 "conhost.exe",
                 &rdp::procurar(),
                 None,
-                "janela-executar",
+                "janela-arquivo",
             )?;
-            abrir_janela(&c, &p, cliente, comando, "janela-executar")?;
+            abrir_janela(&c, &p, cliente, comando, "janela-arquivo")?;
         }
         Comando::Atalhos => {
             println!("Lendo os programas do Windows...");

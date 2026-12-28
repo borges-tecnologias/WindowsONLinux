@@ -71,7 +71,7 @@ os programas da lista abrem direto, porque o PowerShell atrasaria a abertura. O 
 pretas na volta: `dock.rs` percebe o fim da tela inteira, e `abrir_janela` reconecta com um comando vazio.
 
 **Suspensão.** Com o driver VirtIO, o Windows passa a suspender por falta de uso e deixa de aceitar conexões. A VM
-liga com `disable_s3`.
+liga com `disable_s3`, e `garantir` acorda a que tiver sido ligada antes disso.
 
 **Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de
 versão maior e com `digest`. O SHA-256 detecta download corrompido, mas a confiança é a da conta do GitHub: quem

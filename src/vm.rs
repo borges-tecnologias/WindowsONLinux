@@ -93,6 +93,9 @@ pub fn iniciar(c: &Config, p: &Caminhos, midia: &Midia, tela: bool) -> Result<()
 pub fn garantir(c: &Config, p: &Caminhos) -> Result<()> {
     if estado(p) == Estado::Desligada {
         iniciar(c, p, &Midia::default(), false)?;
+    } else {
+        // Falhar aqui não impede tentar a conexão.
+        let _ = acordar(p);
     }
     esperar_rdp(c.rdp_porta, Duration::from_secs(180))
         .context("a VM está ligada; para ver a tela, desligue e use: windows iniciar --tela")
@@ -174,16 +177,19 @@ fn iniciar_tpm(p: &Caminhos) -> Result<Child> {
     Ok(filho)
 }
 
-/// Apresenta-se ao QEMU e manda um comando; `None` se ele encerrar antes de responder.
+/// Apresenta-se ao QEMU e manda os comandos. Devolve a última resposta, ou `None` se ele encerrar antes.
 fn mandar(
     socket: &mut UnixStream,
     leitor: &mut BufReader<UnixStream>,
     fim: Instant,
-    comando: &Value,
+    comandos: &[Value],
 ) -> Result<Option<Value>> {
     ler_ate(leitor, fim, |v| v.get("QMP").is_some())?;
     let mut resposta = None;
-    for comando in [&json!({ "execute": "qmp_capabilities" }), comando] {
+    for comando in [json!({ "execute": "qmp_capabilities" })]
+        .iter()
+        .chain(comandos)
+    {
         writeln!(socket, "{comando}")?;
         resposta = ler_ate(leitor, fim, |v| {
             v.get("return").is_some() || v.get("error").is_some()
@@ -199,14 +205,30 @@ pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
     };
     let fim = Instant::now() + prazo;
     let mut leitor = BufReader::new(socket.try_clone()?);
-    let comando = json!({ "execute": "system_powerdown" });
-    match mandar(&mut socket, &mut leitor, fim, &comando)? {
+    // Suspenso, o Windows ignoraria o pedido. O erro do primeiro, se ele está acordado, não importa.
+    let comandos = ["system_wakeup", "system_powerdown"].map(|c| json!({ "execute": c }));
+    match mandar(&mut socket, &mut leitor, fim, &comandos)? {
         Some(v) if v.get("error").is_some() => bail!("o QEMU recusou o desligamento: {v}"),
         Some(_) => {}
         None => return Ok(()),
     }
     ler_ate(&mut leitor, fim, |_| false).context(
         "o Windows ainda não desligou. A VM continua ligada; confira com: windows estado",
+    )?;
+    Ok(())
+}
+
+/// Uma VM ligada antes de `disable_s3` existir ainda pode suspender e deixar de aceitar conexões.
+fn acordar(p: &Caminhos) -> Result<()> {
+    let mut socket = conectar_qmp(p)?;
+    let fim = Instant::now() + Duration::from_secs(5);
+    let mut leitor = BufReader::new(socket.try_clone()?);
+    // Se ela não estiver suspensa, o QEMU responde com um erro, que não importa.
+    mandar(
+        &mut socket,
+        &mut leitor,
+        fim,
+        &[json!({ "execute": "system_wakeup" })],
     )?;
     Ok(())
 }
@@ -223,7 +245,7 @@ pub fn ejetar_drivers(p: &Caminhos) -> Result<()> {
         "execute": "eject",
         "arguments": { "device": "drivers", "force": true }
     });
-    match mandar(&mut socket, &mut leitor, fim, &comando)? {
+    match mandar(&mut socket, &mut leitor, fim, &[comando])? {
         // Ligado sem a ISO: não há o que ejetar.
         Some(v) if v["error"]["class"] == "DeviceNotFound" => Ok(()),
         Some(v) if v.get("error").is_some() => bail!("o QEMU não ejetou a ISO: {v}"),
@@ -321,6 +343,17 @@ mod testes {
     }
 
     #[test]
+    fn acordar_manda_o_comando() {
+        let (_d, p) = pasta();
+        let servidor = qmp_falso(&p, false);
+        acordar(&p).unwrap();
+        assert_eq!(
+            servidor.join().unwrap(),
+            ["qmp_capabilities", "system_wakeup"]
+        );
+    }
+
+    #[test]
     fn ejetar_pede_ao_qemu_e_aceita_vm_desligada() {
         let (_d, p) = pasta();
         ejetar_drivers(&p).unwrap();
@@ -349,7 +382,7 @@ mod testes {
         assert!(desligar(&p, Duration::from_millis(200)).is_err());
         assert_eq!(
             servidor.join().unwrap(),
-            ["qmp_capabilities", "system_powerdown"]
+            ["qmp_capabilities", "system_wakeup", "system_powerdown"]
         );
     }
 

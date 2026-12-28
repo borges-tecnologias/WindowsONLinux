@@ -44,9 +44,9 @@ public static class Icones {
         'Configurações' = 'shell:AppsFolder\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel'
         'Explorador de Arquivos' = "$env:windir\explorer.exe"
         'Este Computador' = 'shell:MyComputerFolder'
-        'PowerShell (Admin)' = "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe"
-        'Prompt de Comando (Admin)' = "$env:windir\System32\cmd.exe"
-        'Executar (Win+R)' = 'shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}'
+        'PowerShell' = "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe"
+        'Prompt de Comando' = "$env:windir\System32\cmd.exe"
+        'Executar' = 'shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}'
     }
     foreach ($nome in $fixos.Keys) {
         $icone = "$($lista.Count).png"

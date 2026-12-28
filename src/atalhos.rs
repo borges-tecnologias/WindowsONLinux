@@ -63,20 +63,20 @@ const FIXOS: [(&str, &str, &str, Modo, &str); 6] = [
         "computer",
     ),
     (
-        "PowerShell (Admin)",
+        "PowerShell",
         "powershell.exe",
         "",
         Modo::Admin,
         "utilities-terminal",
     ),
     (
-        "Prompt de Comando (Admin)",
+        "Prompt de Comando",
         "cmd.exe",
         "",
         Modo::Admin,
         "utilities-terminal",
     ),
-    ("Executar (Win+R)", "", "", Modo::WinR, "system-run"),
+    ("Executar", "", "", Modo::WinR, "system-run"),
 ];
 
 fn fixos() -> Vec<Atalho> {
@@ -127,7 +127,11 @@ pub fn salvos(p: &Caminhos) -> Vec<Atalho> {
         return achados;
     }
     let mut lista = fixos();
-    achados.retain(|a| !lista.iter().any(|f| id(&f.nome) == id(&a.nome)));
+    achados.retain(|a| {
+        // Os que `windows/listar.ps1` manda só pelo ícone, até com nomes de versões anteriores.
+        let so_icone = a.programa == "explorer.exe" && a.argumentos.is_empty();
+        !so_icone && !lista.iter().any(|f| id(&f.nome) == id(&a.nome))
+    });
     lista.extend(achados);
     lista
 }
@@ -281,7 +285,7 @@ fn desktop_executar(exe: &Path) -> String {
         .collect();
     format!(
         "[Desktop Entry]\nType=Application\nName=Windows\nComment=Executa no Windows\n\
-         Exec={} executar %f\nIcon={}\nStartupWMClass=janela-executar\nNoDisplay=true\n\
+         Exec={} executar %f\nIcon={}\nStartupWMClass=janela-arquivo\nNoDisplay=true\n\
          StartupNotify=false\nTerminal=false\nMimeType={};\n",
         escapar_exec(exe),
         painel::ID,
@@ -485,7 +489,12 @@ mod testes {
         assert!(salvos(&p).is_empty());
         // O próprio script manda os fixos, para trazer os ícones.
         fs::create_dir_all(&p.dados).unwrap();
-        let achados = [atalho("Word"), atalho("Este Computador")];
+        let antigo = Atalho {
+            programa: "explorer.exe".into(),
+            argumentos: String::new(),
+            ..atalho("PowerShell (Admin)")
+        };
+        let achados = [atalho("Word"), atalho("Este Computador"), antigo];
         fs::write(
             p.dados.join("atalhos.json"),
             serde_json::to_string(&achados).unwrap(),

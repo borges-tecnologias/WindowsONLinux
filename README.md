@@ -41,9 +41,9 @@ e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela atualiza a lista 
 trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a partir da ISO.
 
 Os primeiros da lista são do próprio Windows: **Configurações**, **Explorador de Arquivos**, **Este Computador**,
-**PowerShell (Admin)**, **Prompt de Comando (Admin)** e **Executar (Win+R)**. Nos dois de administrador, o pedido
-de permissão do Windows ocupa a tela inteira até você responder, e as janelas somem por alguns segundos. Para esconder algum, use **Aplicativos** nos
-Ajustes.
+**PowerShell**, **Prompt de Comando** e **Executar**. O PowerShell e o Prompt abrem como administrador: o pedido de
+permissão do Windows ocupa a tela inteira até você responder, e depois as janelas somem por alguns segundos.
+Para esconder algum, use **Aplicativos** nos Ajustes.
 
 O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.
 

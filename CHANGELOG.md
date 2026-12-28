@@ -10,9 +10,13 @@ publicadas entram em "Não publicado".
 ### Corrigido
 
 - As janelas ficavam pretas depois de um pedido de administrador. O app agora reconecta sozinho.
-- **Executar (Win+R)** abria com textos errados, como "RunDLL".
-- O Windows podia suspender por falta de uso, e nenhum programa abria mais. Vale depois de desligar e ligar o
-  Windows uma vez.
+- **Executar (Win+R)** abria com textos errados, como "RunDLL". Agora se chama só **Executar**.
+- O Windows podia suspender por falta de uso, e nenhum programa abria mais.
+
+### Mudado
+
+- **PowerShell (Admin)** e **Prompt de Comando (Admin)** agora se chamam só **PowerShell** e **Prompt de
+  Comando**. Continuam abrindo como administrador.
 
 ## 0.9.0 - 2026-12-28
 
