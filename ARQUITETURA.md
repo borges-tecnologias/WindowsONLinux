@@ -27,6 +27,7 @@ atalho .desktop ─► windows abrir word doc.docx
 | `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
 | `src/disco.rs` | aumentar, copiar e snapshots |
 | `src/painel.rs` | app Windows: programas, estado, instalação e acesso aos Ajustes |
+| `src/atualizacao.rs` | consulta a última Release no GitHub e instala o `.deb` |
 | `src/backup.rs` | exporta e importa a VM inteira num `.tar.zst` |
 | `src/tema.rs` | cores preta e branca, acima do tema do GNOME |
 | `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `windows ajustes` |
@@ -62,6 +63,11 @@ período e ela não estiver com `--tela`.
 
 **Procurar.** `windows/procurar.ps1` abre, pelo PowerShell, a janela "Abrir" do próprio Windows e inicia o arquivo
 escolhido ali. O caminho nunca passa pelo Ubuntu.
+
+**Atualização.** O app lê `releases/latest` e só oferece um `.deb` deste repositório, para este processador, de
+versão maior e com `digest`. O SHA-256 detecta download corrompido, mas a confiança é a da conta do GitHub: quem
+a controla publica o pacote e o `digest`. A instalação usa `pkexec apt-get`, e o processo se troca pelo novo
+com `exec`. O pedido dos Ajustes passa pela janela principal, que recusa se houver outra operação.
 
 **Backup.** Disco, UEFI e TPM só funcionam juntos, por isso vão no mesmo arquivo. A importação extrai numa
 pasta ao lado, recusa links e discos que dependem de outro arquivo, e só então troca as pastas de nome.

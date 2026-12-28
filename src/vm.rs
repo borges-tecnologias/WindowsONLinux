@@ -134,6 +134,8 @@ impl Uso {
 impl Drop for Uso {
     fn drop(&mut self) {
         let _ = self.0.set_modified(std::time::SystemTime::now());
+        // Um processo recém-criado pode ter uma cópia do arquivo; fechar só a nossa não soltaria a trava.
+        let _ = self.0.unlock();
     }
 }
 
@@ -292,7 +294,12 @@ mod testes {
         let (_d, p) = pasta();
         drop(UnixListener::bind(p.runtime.join("qmp.sock")).unwrap());
         assert!(p.runtime.join("qmp.sock").exists());
-        assert_eq!(estado(&p), Estado::Desligada);
+        // Um processo criado por outro teste pode segurar uma cópia do socket até o `exec`.
+        let fechou = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(10));
+            estado(&p) == Estado::Desligada
+        });
+        assert!(fechou);
     }
 
     #[test]

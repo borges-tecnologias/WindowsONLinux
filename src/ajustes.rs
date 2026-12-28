@@ -1,6 +1,6 @@
 use crate::config::{Caminhos, Config, ESCALAS, Host, Rede, home, ler_porta};
 use crate::disco::{self, Acao};
-use crate::{atalhos, rdp, vm};
+use crate::{atalhos, atualizacao, rdp, vm};
 use adw::prelude::*;
 use adw::{gio, glib, gtk};
 use anyhow::{Context, Result, anyhow};
@@ -312,6 +312,35 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
     ));
     pagina.add(&g);
 
+    let g = grupo("Atualização", "");
+    let versao = linha(&format!("Versão {}", atualizacao::INSTALADA), "");
+    let atualizar = gtk::Button::builder()
+        .label("Atualizar")
+        .valign(gtk::Align::Center)
+        .css_classes(["suggested-action"])
+        .action_name("app.atualizar")
+        .visible(false)
+        .build();
+    let verificar = {
+        let (versao, atualizar) = (versao.clone(), atualizar.clone());
+        move || {
+            versao.set_subtitle("Consultando o GitHub…");
+            let (versao, atualizar) = (versao.clone(), atualizar.clone());
+            segundo_plano(atualizacao::consultar, move |resposta| match resposta {
+                Ok(publicada) => {
+                    versao.set_subtitle(&publicada.descrever(atualizacao::INSTALADA));
+                    atualizar.set_visible(publicada.atualiza(atualizacao::INSTALADA));
+                }
+                Err(erro) => versao.set_subtitle(&format!("{erro:#}")),
+            });
+        }
+    };
+    verificar();
+    botao(&versao, "Verificar atualizações", verificar);
+    versao.add_suffix(&atualizar);
+    g.add(&versao);
+    pagina.add(&g);
+
     let g = grupo("Recursos", "Valem na próxima vez que o Windows ligar.");
     g.add(&numero(
         "CPUs",
@@ -389,7 +418,7 @@ pub fn ligar_com_ubuntu(arquivo: &PathBuf, ligado: bool) -> Result<()> {
         return Ok(fs::remove_file(arquivo)?);
     }
     fs::create_dir_all(arquivo.parent().context("caminho inválido")?)?;
-    let exe = atalhos::escapar_exec(&std::env::current_exe()?);
+    let exe = atalhos::escapar_exec(&crate::config::programa()?);
     fs::write(
         arquivo,
         format!(

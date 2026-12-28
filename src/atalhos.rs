@@ -350,7 +350,7 @@ fn registrar_app(home: &Path, menu: &Path, exe: &Path) -> Result<()> {
 /// Reaplica os Ajustes aos atalhos, sem precisar do Windows.
 pub fn aplicar(c: &Config, p: &Caminhos, home: &Path) -> Result<Vec<String>> {
     let menu = home.join(".local/share/applications");
-    let exe = std::env::current_exe()?;
+    let exe = crate::config::programa()?;
     let nomes = sincronizar(c, p, &menu, &exe)?;
     registrar_app(home, &menu, &exe)?;
     fs::write(menu.join(EXECUTAR), desktop_executar(&exe))?;

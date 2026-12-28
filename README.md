@@ -17,7 +17,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 Baixe o `.deb` em [Releases](https://github.com/borges-tecnologias/WindowsONLinux/releases/latest) e, na pasta
 dele, rode:
 
-    sudo apt install ./windows_0.7.1_amd64.deb
+    sudo apt install ./windows_0.8.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -50,6 +50,14 @@ O botão de sol e lua troca entre o tema preto e o branco.
 No menu, **Instalar Windows…** aparece se ainda não há Windows, e **Reparar Windows…**, se já há. Os dois pedem
 a ISO. O reparo é feito pelo instalador da Microsoft e mantém programas e documentos, desde que você confirme
 "Manter arquivos pessoais e aplicativos".
+
+## Atualizar o app
+
+Ao abrir, o app consulta a última versão neste repositório e avisa se houver uma mais nova. O botão
+**Atualizar**, na faixa ou em **Ajustes → Sistema → Atualização**, baixa o pacote, confere o SHA-256 informado
+pelo GitHub, instala e reabre o app. O Ubuntu pede a senha de administrador. O Windows continua ligado.
+
+A versão 0.7.1 e as anteriores não têm esse botão: instale o `.deb` mais novo uma vez.
 
 ## Mudar a resolução
 

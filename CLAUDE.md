@@ -80,7 +80,8 @@ o comando `screendump` do QMP em `$XDG_RUNTIME_DIR/janela/qmp.sock`.
 2. Diga o que foi testado no Windows real e o que não foi.
 3. Atualize `CHANGELOG.md` em "Não publicado" e `ARQUITETURA.md`, se uma decisão mudou.
 4. Para publicar: aumente `version` no `Cargo.toml`, rode `cargo build`, feche a seção no `CHANGELOG.md`
-   e rode `./empacotar.sh`.
+   e rode `./empacotar.sh`. Crie a Release com a tag `vX.Y.Z` e o `.deb`, sem mudar o nome dele: é por ela que
+   o app avisa e se atualiza.
 
 ## Recriar do zero
 

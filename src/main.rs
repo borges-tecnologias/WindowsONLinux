@@ -1,5 +1,6 @@
 mod ajustes;
 mod atalhos;
+mod atualizacao;
 mod backup;
 mod config;
 mod disco;
@@ -239,7 +240,7 @@ pub fn notificar(erro: &anyhow::Error) {
 fn vigiar_ociosidade() -> Result<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
-    Command::new(std::env::current_exe()?)
+    Command::new(crate::config::programa()?)
         .arg("ocioso")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

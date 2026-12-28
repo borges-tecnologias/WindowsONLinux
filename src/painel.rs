@@ -2,7 +2,7 @@
 use crate::ajustes::{self, dialogo, segundo_plano};
 use crate::backup::{Andamento, Avisar, Cancelado};
 use crate::config::{Caminhos, Config, Host, Tema, home};
-use crate::{atalhos, rdp, tema, vm};
+use crate::{atalhos, atualizacao, rdp, tema, vm};
 use adw::prelude::*;
 use adw::{gio, glib, gtk};
 use anyhow::{Context, Result};
@@ -435,6 +435,29 @@ impl Painel {
     }
 
     /// Faz o trabalho com o arquivo escolhido e mostra o texto que ele devolver.
+    /// Baixa e instala a versão nova e troca este processo por ela.
+    fn atualizar_app(self: &Rc<Self>) {
+        if let Some(app) = self.janela.application().and_downcast::<adw::Application>()
+            && let Some(ajustes) = achar_janela(&app, ajustes::TITULO)
+        {
+            ajustes.close();
+            // Não fecha durante uma operação no disco, e reiniciar o app a interromperia.
+            if achar_janela(&app, ajustes::TITULO).is_some() {
+                return self.avisar("Espere a operação nos Ajustes terminar");
+            }
+        }
+        self.tarefa(
+            "Baixando e instalando a versão nova…",
+            |_, p| atualizacao::instalar(&p),
+            |p, ()| {
+                use std::os::unix::process::CommandExt;
+                // Só volta se falhar.
+                let erro = Command::new("/usr/bin/windows").exec();
+                p.avisar(&format!("Atualizado. Feche e abra o app ({erro})"));
+            },
+        );
+    }
+
     fn com_arquivo(
         self: &Rc<Self>,
         resposta: Result<gio::File, glib::Error>,
@@ -509,7 +532,7 @@ pub fn seletor(titulo: &str, tipo: &str, extensao: &str) -> gtk::FileDialog {
 
 /// Outro processo, para o programa continuar aberto se esta janela fechar.
 fn abrir_separado(argumentos: &[&str]) -> Result<()> {
-    let mut filho = Command::new(std::env::current_exe()?)
+    let mut filho = Command::new(crate::config::programa()?)
         .args(argumentos)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -632,6 +655,20 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
 
     let conteudo = adw::ToolbarView::builder().content(&pilha).build();
     conteudo.add_top_bar(&topo);
+    let faixa = adw::Banner::builder()
+        .button_label("Atualizar")
+        .action_name("win.atualizar")
+        .build();
+    conteudo.add_top_bar(&faixa);
+    // Sem internet, abre normalmente e sem aviso; os Ajustes mostram o erro.
+    segundo_plano(atualizacao::consultar, move |resposta| {
+        if let Ok(publicada) = resposta
+            && publicada.atualiza(atualizacao::INSTALADA)
+        {
+            faixa.set_title(&publicada.descrever(atualizacao::INSTALADA));
+            faixa.set_revealed(true);
+        }
+    });
     let barra = gtk::ProgressBar::builder()
         .visible(false)
         .margin_top(12)
@@ -741,6 +778,7 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     instalar.connect_clicked(move |_| f());
     for (nome, f) in [
         ("procurar", ao(|p| p.procurar_programas())),
+        ("atualizar", ao(|p| p.atualizar_app())),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
         ("instalar", ao(|p| p.instalar())),
         ("reparar", ao(|p| p.mostrar_pagina(Some("reparar")))),
@@ -844,6 +882,21 @@ pub fn abrir(caminhos: Caminhos, direto_nos_ajustes: bool) -> Result<()> {
         move |_, _| {
             if let Some(app) = app.upgrade() {
                 mostrar_ajustes(&app, &caminhos);
+            }
+        }
+    });
+    app.add_action(&acao);
+    // Pedido pelos Ajustes: a janela principal mostra o andamento e sabe se há outra operação.
+    let acao = gio::SimpleAction::new("atualizar", None);
+    acao.connect_activate({
+        let (app, caminhos) = (app.downgrade(), caminhos.clone());
+        move |_, _| {
+            if let Some(app) = app.upgrade() {
+                mostrar_painel(&app, &caminhos);
+                if let Some(janela) = achar_janela(&app, TITULO) {
+                    let _ =
+                        gtk::prelude::WidgetExt::activate_action(&janela, "win.atualizar", None);
+                }
             }
         }
     });

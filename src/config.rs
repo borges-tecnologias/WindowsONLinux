@@ -142,6 +142,18 @@ pub fn home() -> Result<PathBuf> {
     env::home_dir().context("não encontrei sua pasta pessoal")
 }
 
+/// Caminho deste programa. Depois de uma atualização, o Linux acrescenta " (deleted)" ao do que ficou aberto.
+pub fn programa() -> Result<PathBuf> {
+    Ok(sem_apagado(env::current_exe()?))
+}
+
+fn sem_apagado(exe: PathBuf) -> PathBuf {
+    match exe.to_str().and_then(|e| e.strip_suffix(" (deleted)")) {
+        Some(caminho) => caminho.into(),
+        None => exe,
+    }
+}
+
 impl Caminhos {
     pub fn do_ambiente() -> Result<Self> {
         let home = home()?;
@@ -264,6 +276,13 @@ pub mod testes {
 
     pub fn cfg() -> Config {
         Config::padrao(&caminhos(Path::new("/t")), Path::new("/home/u"))
+    }
+
+    #[test]
+    fn programa_atualizado_continua_achando_o_caminho() {
+        for exe in ["/usr/bin/windows", "/usr/bin/windows (deleted)"] {
+            assert_eq!(sem_apagado(exe.into()), Path::new("/usr/bin/windows"));
+        }
     }
 
     #[test]

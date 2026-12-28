@@ -5,6 +5,18 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.8.0 - 2026-12-28
+
+### Adicionado
+
+- Ao abrir, o app consulta a última versão no GitHub e mostra uma faixa se houver uma mais nova.
+- **Atualização** nos Ajustes, com **Verificar atualizações** e **Atualizar**, que baixa, confere, instala e
+  reabre o app.
+
+### Corrigido
+
+- Programas abertos durante uma atualização do app continuam achando o comando `windows`.
+
 ## 0.7.1 - 2026-12-28
 
 ### Corrigido
