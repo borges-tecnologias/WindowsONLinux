@@ -1,7 +1,7 @@
 //! Consulta a última Release no GitHub e instala o pacote dela.
 use crate::config::Caminhos;
 use crate::preparo::pasta_privada;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
 use serde::Deserialize;
 use std::fs::File;
 use std::path::Path;
@@ -115,10 +115,19 @@ fn executar(comando: &mut Command, falha: &str) -> Result<Vec<u8>> {
 }
 
 pub fn consultar() -> Result<Publicada> {
-    ler(&executar(
-        &mut curl(ULTIMA),
-        "não consegui consultar o GitHub",
-    )?)
+    let resposta = executar(&mut curl(ULTIMA), "não consegui consultar o GitHub");
+    ler(&resposta.map_err(explicar)?)
+}
+
+/// Sem login, o GitHub aceita 60 consultas por hora de cada internet; depois responde 403 ou 429.
+fn explicar(erro: anyhow::Error) -> anyhow::Error {
+    let texto = erro.to_string();
+    if texto.ends_with("error: 403") || texto.ends_with("error: 429") {
+        return anyhow!(
+            "o GitHub limitou as consultas desta internet por enquanto. Tente de novo em até uma hora"
+        );
+    }
+    erro
 }
 
 fn conferir(arquivo: &Path, sha256: &str) -> Result<()> {
@@ -207,6 +216,17 @@ mod testes {
             assert!(ler(&json(tag, &nome, &url, &sha)).is_err(), "{tag}");
         }
         assert!(ler(b"<html>").is_err());
+    }
+
+    #[test]
+    fn limite_do_github_vira_uma_explicacao() {
+        let erro = |codigo| {
+            let curl =
+                "não consegui consultar o GitHub: curl: (22) The requested URL returned error: ";
+            explicar(anyhow!("{curl}{codigo}")).to_string()
+        };
+        assert!(erro(403).contains("até uma hora") && erro(429).contains("até uma hora"));
+        assert!(erro(404).ends_with("404"));
     }
 
     #[test]

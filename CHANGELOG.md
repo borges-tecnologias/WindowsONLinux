@@ -5,6 +5,13 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.10.1 - 2026-12-28
+
+### Mudado
+
+- Quando o GitHub limita as consultas, **Verificar atualizações** explica o motivo e quando tentar de novo, no
+  lugar de "error: 403".
+
 ## 0.10.0 - 2026-12-28
 
 ### Mudado
