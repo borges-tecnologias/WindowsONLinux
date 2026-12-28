@@ -14,7 +14,7 @@ O app não inclui o Windows nem o Office: você usa sua ISO e suas licenças.
 
 ## Instalar
 
-    sudo apt install ./windows_0.3.0_amd64.deb
+    sudo apt install ./windows_0.4.0_amd64.deb
 
 O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 
@@ -34,11 +34,19 @@ O `apt` baixa as dependências. Para gerar o pacote, veja [Compilar](#compilar).
 ## O app Windows
 
 Abra **Windows** no menu do Ubuntu ou rode `windows`. Nele você abre os programas, liga e desliga o Windows
-e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela procura programas novos e mostra a área de
+e, pela **engrenagem**, chega aos Ajustes. O menu ao lado dela atualiza a lista de programas e mostra a área de
 trabalho do Windows. Sem uma VM criada, o app oferece instalar o Windows a partir da ISO.
+
+O botão **Procurar…** mostra as pastas de dentro do Windows: o programa escolhido abre no Ubuntu.
 
 O botão **Executar…** abre um programa pelo caminho: `C:\Pasta\programa.exe`, `notepad.exe` ou um arquivo
 do Ubuntu que esteja numa pasta compartilhada.
+
+O botão de sol e lua troca entre o tema preto e o branco.
+
+No menu, **Instalar Windows…** aparece se ainda não há Windows, e **Reparar Windows…**, se já há. Os dois pedem
+a ISO. O reparo é feito pelo instalador da Microsoft e mantém programas e documentos, desde que você confirme
+"Manter arquivos pessoais e aplicativos".
 
 ## Arquivos do Windows
 
@@ -57,11 +65,13 @@ Tudo também funciona pelo terminal.
 |---|---|
 | `windows` | abre o app |
 | `windows instalar <ISO>` | cria a VM e abre o instalador do Windows |
+| `windows reparar <ISO>` | reinicia com a ISO conectada, para reparar o Windows |
 | `windows iniciar` | liga a VM |
 | `windows iniciar --tela` | liga mostrando a área de trabalho |
 | `windows iniciar --tela --iso <ISO>` | retoma uma instalação interrompida |
 | `windows abrir <programa> [arquivo]` | abre um atalho (`word`) ou programa (`notepad.exe`) |
 | `windows executar <arquivo ou caminho>` | executa um `.exe`, `.msi` ou outro arquivo no Windows |
+| `windows procurar` | escolhe um programa navegando pelas pastas do Windows |
 | `windows atalhos` | atualiza os atalhos com os programas do Windows |
 | `windows senha` | guarda a senha do Windows no chaveiro |
 | `windows ajustes` | abre as configurações |
@@ -97,6 +107,7 @@ disco de lugar nos Ajustes, copie-o também. Desinstalar o pacote não apaga a V
 | "o Windows recusou o usuário ou a senha" | Rode `windows senha`. Use a senha da conta, não o PIN. |
 | Nada abre depois de mudar a porta | Desligue e ligue o Windows. |
 | Preciso ver a tela do Windows | `windows desligar` e depois `windows iniciar --tela`. |
+| Acentos ou `ç` errados | Desligue e ligue o Windows: uma sessão antiga mantém o teclado antigo. |
 | Outro erro de conexão | `WLOG_LEVEL=INFO windows abrir notepad.exe` mostra o log. |
 
 ## Compilar

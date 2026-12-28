@@ -1,4 +1,6 @@
 use crate::config::{Config, nome_pasta};
+use adw::prelude::*;
+use adw::{gio, glib};
 use anyhow::{Context, Result, bail, ensure};
 use std::io::{IsTerminal, Write, stdin};
 use std::path::Path;
@@ -59,6 +61,19 @@ pub fn caminho_windows(c: &Config, arquivo: &Path) -> Result<String> {
     )
 }
 
+/// Argumentos do `conhost.exe` para `windows/procurar.ps1`. O PowerShell direto mostraria um terminal.
+/// Em base64 porque o `/app:` do FreeRDP não aceita apóstrofo nem vírgula.
+pub fn procurar() -> String {
+    let utf16: Vec<u8> = include_str!("../windows/procurar.ps1")
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    format!(
+        "--headless powershell.exe -NoProfile -EncodedCommand {}",
+        glib::base64_encode(&utf16)
+    )
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Execucao {
     pub programa: String,
@@ -105,6 +120,19 @@ pub fn executar(c: &Config, alvo: &str, argumentos: &str) -> Result<Execucao> {
             })
         }
     }
+}
+
+/// No Wayland o FreeRDP vê sempre o teclado americano; o certo está na configuração do GNOME.
+/// shortcut: só o brasileiro, os outros seguem a detecção do FreeRDP; ampliar quando alguém precisar.
+fn teclado() -> Option<&'static str> {
+    let fontes = "org.gnome.desktop.input-sources";
+    gio::SettingsSchemaSource::default()?.lookup(fontes, true)?;
+    let fontes: Vec<(String, String)> = gio::Settings::new(fontes).value("sources").get()?;
+    codigo_teclado(&fontes.first()?.1)
+}
+
+fn codigo_teclado(layout: &str) -> Option<&'static str> {
+    (layout.split('+').next() == Some("br")).then_some("0x00010416")
 }
 
 /// `classe` liga a janela ao atalho de mesmo nome no Dock. A senha nunca vai nos argumentos.
@@ -154,6 +182,9 @@ pub fn comando(
                 })
                 .arg(format!("/wm-class:{classe}"))
                 .args(["/cert:tofu", "/from-stdin:force"]);
+            if let Some(teclado) = teclado() {
+                cmd.arg(format!("/kbd:layout:{teclado}"));
+            }
             cmd.arg(if c.area_transferencia {
                 "+clipboard"
             } else {
@@ -374,6 +405,30 @@ mod testes {
             a.contains(&"-clipboard") && a.contains(&"/microphone") && a.contains(&"/scale:140")
         );
         assert!(!a.contains(&"/sound") && !a.contains(&"/printer"));
+    }
+
+    #[test]
+    fn teclado_brasileiro_e_abnt2() {
+        assert_eq!(codigo_teclado("br"), Some("0x00010416"));
+        assert_eq!(codigo_teclado("br+nodeadkeys"), Some("0x00010416"));
+        assert_eq!(codigo_teclado("us"), None);
+    }
+
+    #[test]
+    fn procurar_cabe_no_app_do_freerdp() {
+        let argumentos = procurar();
+        // O protocolo limita os argumentos a 8000 caracteres.
+        assert!(argumentos.len() < 8000);
+        let freerdp = Cliente::Freerdp;
+        comando(
+            freerdp,
+            &com_usuario(),
+            "conhost.exe",
+            &argumentos,
+            None,
+            "x",
+        )
+        .unwrap();
     }
 
     #[test]

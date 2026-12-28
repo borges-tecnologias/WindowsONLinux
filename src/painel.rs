@@ -1,12 +1,12 @@
 //! Janela principal: programas, estado do Windows e a engrenagem que leva aos Ajustes.
 use crate::ajustes::{self, segundo_plano};
-use crate::config::{Caminhos, Config, Host, home};
-use crate::{atalhos, rdp, vm};
+use crate::config::{Caminhos, Config, Host, Tema, home};
+use crate::{atalhos, rdp, tema, vm};
 use adw::prelude::*;
 use adw::{gio, glib, gtk};
 use anyhow::{Context, Result};
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::time::Duration;
@@ -77,6 +77,16 @@ impl Painel {
             .set_label(if ligada { "Desligar" } else { "Ligar" });
         self.energia.set_sensitive(instalada && !self.ocupado.get());
 
+        for (nome, ligada) in [("instalar", !instalada), ("reparar", instalada)] {
+            if let Some(acao) = self
+                .janela
+                .lookup_action(nome)
+                .and_downcast::<gio::SimpleAction>()
+            {
+                acao.set_enabled(ligada);
+            }
+        }
+
         let mut lista = atalhos::salvos(&self.caminhos);
         lista.retain(|a| {
             let id = atalhos::id(&a.nome);
@@ -139,6 +149,31 @@ impl Painel {
     fn abrir_programa(&self, a: &atalhos::Atalho) {
         match abrir_separado(&["abrir", &atalhos::id(&a.nome)]) {
             Ok(()) => self.avisar(&format!("Abrindo {}…", a.nome)),
+            Err(erro) => self.avisar(&format!("{erro:#}")),
+        }
+    }
+
+    fn trocar_tema(&self, botao: &gtk::Button) {
+        let salvo = Config::carregar(&self.caminhos).and_then(|mut c| {
+            c.tema = match c.tema {
+                Tema::Preto => Tema::Branco,
+                Tema::Branco => Tema::Preto,
+            };
+            c.salvar(&self.caminhos)?;
+            Ok(c.tema)
+        });
+        match salvo {
+            Ok(tema) => {
+                tema::aplicar(tema);
+                mostrar_tema(botao, tema);
+            }
+            Err(erro) => self.avisar(&format!("{erro:#}")),
+        }
+    }
+
+    fn procurar_no_windows(&self) {
+        match abrir_separado(&["procurar"]) {
+            Ok(()) => self.avisar("Abrindo as pastas do Windows…"),
             Err(erro) => self.avisar(&format!("{erro:#}")),
         }
     }
@@ -265,6 +300,45 @@ impl Painel {
     }
 
     fn instalar(self: &Rc<Self>) {
+        self.com_iso(
+            "Criando a máquina virtual…",
+            crate::instalar,
+            "Instalação do Windows",
+            crate::AJUDA_INSTALACAO,
+        );
+    }
+
+    fn reparar(self: &Rc<Self>) {
+        let dialogo = adw::AlertDialog::new(
+            Some("Reparar o Windows?"),
+            Some(
+                "O reparo reinstala o Windows e mantém seus programas e documentos. Use uma ISO do Windows 11 na mesma edição e no mesmo idioma, de versão igual ou mais nova.\n\nO Windows será desligado: salve antes os documentos abertos. Para poder voltar atrás, crie um snapshot em Ajustes, na página Disco.",
+            ),
+        );
+        dialogo.add_responses(&[("nao", "Cancelar"), ("sim", "Escolher ISO…")]);
+        dialogo.set_response_appearance("sim", adw::ResponseAppearance::Suggested);
+        dialogo.set_default_response(Some("nao"));
+        dialogo.set_close_response("nao");
+        let p = self.clone();
+        dialogo.connect_response(Some("sim"), move |_, _| {
+            p.com_iso(
+                "Reiniciando o Windows com a ISO…",
+                crate::reparar,
+                "Reparo do Windows",
+                crate::AJUDA_REPARO,
+            );
+        });
+        dialogo.present(Some(&self.janela));
+    }
+
+    /// Pede a ISO, faz o trabalho e mostra o que fazer na janela do Windows.
+    fn com_iso(
+        self: &Rc<Self>,
+        texto: &'static str,
+        trabalho: fn(&Config, &Caminhos, &Path) -> Result<()>,
+        titulo: &'static str,
+        ajuda: &'static str,
+    ) {
         let filtro = gtk::FileFilter::new();
         filtro.set_name(Some("Imagem de disco (.iso)"));
         filtro.add_suffix("iso");
@@ -282,15 +356,12 @@ impl Painel {
                         return;
                     };
                     p.tarefa(
-                        "Criando a máquina virtual…",
-                        move |c, caminhos| crate::instalar(&c, &caminhos, &iso),
-                        |p, ()| {
-                            let ajuda = adw::AlertDialog::new(
-                                Some("Instalação do Windows"),
-                                Some(crate::AJUDA_INSTALACAO),
-                            );
-                            ajuda.add_response("ok", "Entendi");
-                            ajuda.present(Some(&p.janela));
+                        texto,
+                        move |c, caminhos| trabalho(&c, &caminhos, &iso),
+                        move |p, ()| {
+                            let dialogo = adw::AlertDialog::new(Some(titulo), Some(ajuda));
+                            dialogo.add_response("ok", "Entendi");
+                            dialogo.present(Some(&p.janela));
                         },
                     );
                 },
@@ -302,6 +373,16 @@ impl Painel {
             app.activate_action("ajustes", None);
         }
     }
+}
+
+/// O ícone mostra para qual tema o clique leva.
+fn mostrar_tema(botao: &gtk::Button, atual: Tema) {
+    let (icone, texto) = match atual {
+        Tema::Preto => ("weather-clear-symbolic", "Mudar para o tema branco"),
+        Tema::Branco => ("weather-clear-night-symbolic", "Mudar para o tema preto"),
+    };
+    botao.set_icon_name(icone);
+    botao.set_tooltip_text(Some(texto));
 }
 
 /// Outro processo, para o programa continuar aberto se esta janela fechar.
@@ -375,8 +456,16 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .tooltip_text("Ajustes")
         .build();
     let menu = gio::Menu::new();
-    menu.append(Some("Procurar programas novos"), Some("win.procurar"));
+    menu.append(Some("Atualizar a lista de programas"), Some("win.procurar"));
     menu.append(Some("Mostrar a área de trabalho"), Some("win.tela"));
+    for (rotulo, acao) in [
+        ("Instalar Windows…", "win.instalar"),
+        ("Reparar Windows…", "win.reparar"),
+    ] {
+        let item = gio::MenuItem::new(Some(rotulo), Some(acao));
+        item.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+        menu.append_item(&item);
+    }
     let mais = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
         .tooltip_text("Mais opções")
@@ -387,9 +476,18 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .label("Executar…")
         .tooltip_text("Executar um programa pelo caminho")
         .build();
+    let no_windows = gtk::Button::builder()
+        .label("Procurar…")
+        .tooltip_text("Escolher um programa dentro do Windows")
+        .build();
     topo.pack_start(&executar);
+    topo.pack_start(&no_windows);
     topo.pack_end(&engrenagem);
     topo.pack_end(&mais);
+    let tema = gtk::Button::new();
+    let atual = Config::carregar(&caminhos).map_or_else(|_| Tema::default(), |c| c.tema);
+    mostrar_tema(&tema, atual);
+    topo.pack_end(&tema);
 
     let estado = gtk::Label::builder().hexpand(true).xalign(0.0).build();
     let energia = gtk::Button::new();
@@ -434,6 +532,12 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     };
     let f = ao(|p| p.abrir_ajustes());
     engrenagem.connect_clicked(move |_| f());
+    tema.connect_clicked({
+        let p = p.clone();
+        move |botao| p.trocar_tema(botao)
+    });
+    let f = ao(|p| p.procurar_no_windows());
+    no_windows.connect_clicked(move |_| f());
     let f = ao(|p| p.executar());
     executar.connect_clicked(move |_| f());
     let f = ao(|p| p.mudar_energia());
@@ -445,6 +549,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
     for (nome, f) in [
         ("procurar", ao(|p| p.procurar_programas())),
         ("tela", ao(|p| p.mostrar_area_de_trabalho())),
+        ("instalar", ao(|p| p.instalar())),
+        ("reparar", ao(|p| p.reparar())),
     ] {
         let acao = gio::SimpleAction::new(nome, None);
         acao.connect_activate(move |_, _| f());
@@ -526,6 +632,9 @@ pub fn abrir(caminhos: Caminhos, direto_nos_ajustes: bool) -> Result<()> {
         ajustes::ligar_com_ubuntu(&inicio, true)?;
     }
     let app = adw::Application::builder().application_id(ID).build();
+    // Antes de `register`, que é quem dispara o `startup`.
+    let tema = Config::carregar(&caminhos).map_or_else(|_| Default::default(), |c| c.tema);
+    app.connect_startup(move |_| tema::aplicar(tema));
     let acao = gio::SimpleAction::new("ajustes", None);
     acao.connect_activate({
         let (app, caminhos) = (app.downgrade(), caminhos.clone());
@@ -557,6 +666,6 @@ pub fn abrir(caminhos: Caminhos, direto_nos_ajustes: bool) -> Result<()> {
 }
 
 /// Onde o ícone do app fica quando ele roda sem o pacote instalado.
-pub fn icone_local(home: &std::path::Path) -> PathBuf {
+pub fn icone_local(home: &Path) -> PathBuf {
     home.join(format!(".local/share/icons/hicolor/scalable/apps/{ID}.svg"))
 }

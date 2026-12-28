@@ -27,9 +27,11 @@ atalho .desktop ─► windows abrir word doc.docx
 | `src/dock.rs` | corrige a `WM_CLASS` de cada janela |
 | `src/disco.rs` | aumentar, copiar e snapshots |
 | `src/painel.rs` | app Windows: programas, estado, instalação e acesso aos Ajustes |
+| `src/tema.rs` | cores preta e branca, acima do tema do GNOME |
 | `src/ajustes.rs` | janela de Ajustes, aberta pela engrenagem ou por `windows ajustes` |
 | `dados/` | ícone e `.desktop` do app |
 | `windows/preparar.ps1` | roda uma vez no Windows: ativa RDP, RemoteApp e firewall |
+| `windows/procurar.ps1` | roda no Windows a cada `windows procurar`: escolhe e inicia um programa |
 | `windows/listar.ps1` | roda no Windows a cada `windows atalhos`: programas e ícones |
 | `empacotar.sh` | gera o `.deb` |
 
@@ -56,6 +58,9 @@ período e ela não estiver com `--tela`.
 
 **Executar.** `rdp::executar` decide como abrir: `.exe` direto, `.msi` pelo `msiexec` e o resto pelo
 `explorer.exe`. `br.janela.Executar.desktop` recebe esses tipos com dois cliques.
+
+**Procurar.** `windows/procurar.ps1` abre, pelo PowerShell, a janela "Abrir" do próprio Windows e inicia o arquivo
+escolhido ali. O caminho nunca passa pelo Ubuntu.
 
 **Nome.** O app se chama Windows e o comando é `windows`. `janela` ficou como nome interno em pastas, IDs,
 classes e chaveiro: trocá-lo exigiria mover a VM e salvar a senha de novo.

@@ -7,6 +7,7 @@ mod painel;
 mod preparo;
 mod qemu;
 mod rdp;
+mod tema;
 mod vm;
 
 use anyhow::{Context, Result, ensure};
@@ -29,6 +30,8 @@ struct Cli {
 enum Comando {
     /// Cria a VM e abre o instalador do Windows
     Instalar { iso: PathBuf },
+    /// Reinicia o Windows com a ISO conectada, para reparar sem perder programas
+    Reparar { iso: PathBuf },
     /// Liga a VM
     Iniciar {
         /// Mostra a área de trabalho do Windows
@@ -54,6 +57,8 @@ enum Comando {
         #[arg(long, default_value = "", allow_hyphen_values = true)]
         argumentos: String,
     },
+    /// Escolhe um programa navegando pelas pastas do Windows
+    Procurar,
     /// Cria no Ubuntu os atalhos dos programas do Windows
     Atalhos,
     /// Guarda a senha do Windows no chaveiro do GNOME
@@ -88,6 +93,24 @@ pub fn instalar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
     preparo::criar_vm(c, p)?;
     if !p.config.exists() {
         c.salvar(p)?;
+    }
+    iniciar_com_tela(c, p, Some(&iso))
+}
+
+pub const AJUDA_REPARO: &str = "\
+Espere o Windows ligar sem pressionar nada e entre na sua conta. No Explorador, abra a unidade de DVD da ISO \
+e execute setup.exe.\n
+Na tela \"Pronto para instalar\", confira se está escrito \"Manter arquivos pessoais e aplicativos\". \
+Se não estiver, cancele: seus programas seriam apagados.\n
+Se o Windows não ligar mais, pressione uma tecla quando a ISO pedir e escolha Reparar o computador. \
+Não escolha instalar nem formatar, porque isso apaga tudo.";
+
+/// Liga o Windows já instalado com a ISO conectada. O disco não é recriado.
+pub fn reparar(c: &Config, p: &Caminhos, iso: &Path) -> Result<()> {
+    let iso = achar_iso(iso)?;
+    anyhow::ensure!(c.disco.is_file(), "o Windows ainda não foi instalado");
+    if vm::estado(p) == vm::Estado::Ligada {
+        vm::desligar(p, Duration::from_secs(120))?;
     }
     iniciar_com_tela(c, p, Some(&iso))
 }
@@ -176,6 +199,10 @@ fn executar(cli: Cli) -> Result<()> {
             instalar(&c, &p, &iso)?;
             println!("{AJUDA_INSTALACAO}");
         }
+        Comando::Reparar { iso } => {
+            reparar(&c, &p, &iso)?;
+            println!("{AJUDA_REPARO}");
+        }
         Comando::Iniciar { tela: true, iso } => {
             let iso = iso.as_deref().map(achar_iso).transpose()?;
             iniciar_com_tela(&c, &p, iso.as_deref())?;
@@ -209,6 +236,18 @@ fn executar(cli: Cli) -> Result<()> {
                 &e.programa,
                 &e.argumentos,
                 e.arquivo.as_deref(),
+                "janela-executar",
+            )?;
+            abrir_janela(&c, &p, cliente, comando)?;
+        }
+        Comando::Procurar => {
+            let cliente = rdp::Cliente::Freerdp;
+            let comando = rdp::comando(
+                cliente,
+                &c,
+                "conhost.exe",
+                &rdp::procurar(),
+                None,
                 "janela-executar",
             )?;
             abrir_janela(&c, &p, cliente, comando)?;

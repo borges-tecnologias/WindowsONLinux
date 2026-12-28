@@ -43,13 +43,15 @@ impl Tela {
 
     /// Salva na hora; se o valor for inválido, avisa e mantém o anterior.
     fn mudar(&self, mudanca: impl FnOnce(&mut Config)) -> bool {
-        let mut nova = self.config.borrow().clone();
-        mudanca(&mut nova);
-        match nova
-            .validar(&self.host)
-            .and_then(|()| nova.salvar(&self.caminhos))
-        {
-            Ok(()) => {
+        // Lê do disco porque a janela principal também grava, como na troca de tema.
+        let nova = Config::carregar(&self.caminhos).and_then(|mut nova| {
+            mudanca(&mut nova);
+            nova.validar(&self.host)?;
+            nova.salvar(&self.caminhos)?;
+            Ok(nova)
+        });
+        match nova {
+            Ok(nova) => {
                 self.config.replace(nova);
                 true
             }
@@ -607,7 +609,7 @@ fn pagina_aplicativos(t: &T) -> adw::PreferencesPage {
         "Desligar um atalho não desinstala o programa.",
     );
     let atualizar = linha(
-        "Procurar programas novos",
+        "Atualizar a lista de programas",
         "Feche antes os programas do Windows",
     );
     let linhas: Rc<RefCell<Vec<adw::SwitchRow>>> = Rc::default();

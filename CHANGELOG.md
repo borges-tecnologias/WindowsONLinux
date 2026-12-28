@@ -5,6 +5,23 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.4.0 - 2026-12-27
+
+### Adicionado
+
+- Botão **Procurar…** e comando `windows procurar`, para escolher um programa dentro do Windows.
+- **Instalar Windows…** ou **Reparar Windows…** no menu do app, conforme já exista ou não um Windows, e o
+  comando `windows reparar <ISO>`.
+- Tema preto suave, que é o padrão, e tema branco. O botão de sol e lua no topo do app troca entre eles.
+
+### Corrigido
+
+- O teclado brasileiro era tratado como americano: `:`, `ç` e acentos saíam errados.
+
+### Mudado
+
+- "Procurar programas novos" agora se chama "Atualizar a lista de programas".
+
 ## 0.3.0 - 2026-12-27
 
 ### Adicionado

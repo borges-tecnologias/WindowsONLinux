@@ -32,7 +32,7 @@ extrair com `dpkg -x` e apontar `PKG_CONFIG_PATH` para eles.
 
 ## Antes de testar com o Windows real
 
-`windows abrir`, `windows executar` e `windows atalhos` assumem a conexão e tiram da tela o que está aberto. Verifique primeiro
+`windows abrir`, `executar`, `procurar` e `atalhos` assumem a conexão e tiram da tela o que está aberto. Verifique primeiro
 se há programas em uso e, se houver, pergunte:
 
 ```bash
@@ -50,7 +50,7 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 - Comentário só para o motivo que o código não mostra. Atalho com limite conhecido: `// shortcut: ...`.
 - Programas externos por `Command` com argumentos separados, nunca por shell.
 - Campo novo em `Config` precisa de `#[serde(default)]`, valor em `padrao`, validação e linha nos Ajustes.
-  Sem o `default`, a configuração existente deixa de abrir.
+  O `tema` é a exceção: fica no botão da janela principal. Sem o `default`, a configuração existente deixa de abrir.
 - Todo dado vindo do Windows é não confiável. Valide antes de gravar no Ubuntu.
 - Lógica nova leva teste. Funções que montam argumentos ficam puras, para testar sem VM.
 
@@ -65,6 +65,8 @@ precisa ficar dentro da pasta pessoal, porque o AppArmor bloqueia o swtpm fora d
 | Porta aberta, mas nada conecta | o QEMU aceita antes de o Windows subir; use `esperar_rdp` |
 | Ícone errado no Dock | conexão nova assumiu as janelas; veja `dock.rs` |
 | `xdg-mime query` mostra o LibreOffice | resposta errada; confira com `gio mime <tipo>` |
+| Teclado americano no Windows | no Wayland o FreeRDP detecta `us`; veja `rdp::teclado`. Vale só em sessão nova |
+| Terminal preto ao rodar PowerShell | o Windows Terminal ignora `-WindowStyle Hidden`; use `conhost.exe --headless` |
 | Acentos quebrados no PowerShell | o script precisa ser gravado com BOM |
 
 Para diagnosticar: `WLOG_LEVEL=INFO windows abrir notepad.exe`. Para ver a tela da VM sem interferir, use

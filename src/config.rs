@@ -11,6 +11,15 @@ pub enum Rede {
     Isolada,
 }
 
+/// Cores do app, não do Windows.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tema {
+    #[default]
+    Preto,
+    Branco,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -31,6 +40,8 @@ pub struct Config {
     /// Minutos sem uso até desligar a VM; 0 nunca desliga.
     #[serde(default)]
     pub ocioso_min: u32,
+    #[serde(default)]
+    pub tema: Tema,
     #[serde(default = "cem")]
     pub escala: u32,
     #[serde(default = "sim")]
@@ -153,6 +164,7 @@ impl Config {
             args_extras: vec![],
             portas: vec![],
             ocioso_min: 0,
+            tema: Tema::Preto,
             escala: 100,
             area_transferencia: true,
             som: true,
