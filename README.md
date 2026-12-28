@@ -70,6 +70,7 @@ abertos no Ubuntu já seguem o seu monitor.
 3. No menu do app, abra **Mostrar a área de trabalho**.
 4. No Windows, abra a unidade `virtio-win`, execute `virtio-win-guest-tools` e reinicie.
 5. Mude a resolução em **Configurações → Sistema → Tela**.
+6. Se quiser, use **Ejetar** ao lado da ISO. O driver já instalado continua funcionando.
 
 **Baixar** usa uma cópia da ISO 0.1.302 do
 [Fedora](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/). Para conferir,

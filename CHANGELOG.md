@@ -12,6 +12,7 @@ publicadas entram em "Não publicado".
 - Ao abrir, o app consulta a última versão no GitHub e mostra uma faixa se houver uma mais nova.
 - **Atualização** nos Ajustes, com **Verificar atualizações** e **Atualizar**, que baixa, confere, instala e
   reabre o app.
+- **Ejetar** na ISO dos drivers, mesmo com o Windows ligado.
 
 ### Corrigido
 

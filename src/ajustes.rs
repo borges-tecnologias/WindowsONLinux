@@ -386,12 +386,18 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
             |_| {}
         )),
     );
-    let (mostrar_iso, ligar) = (drivers.clone(), placa.clone());
+    let ejetar = gtk::Button::builder()
+        .label("Ejetar")
+        .valign(gtk::Align::Center)
+        .visible(c.drivers.is_some())
+        .build();
+    let (mostrar_iso, ligar, pode_ejetar) = (drivers.clone(), placa.clone(), ejetar.clone());
     botao(
         &drivers,
         "Escolher…",
         com!(t, || {
             let (t2, linha, ligar) = (t.clone(), mostrar_iso.clone(), ligar.clone());
+            let ejetar = pode_ejetar.clone();
             crate::painel::seletor("Escolher a ISO dos drivers", "Imagem ISO", "iso").open(
                 Some(&t.janela),
                 gio::Cancellable::NONE,
@@ -402,11 +408,28 @@ fn pagina_sistema(t: &T) -> adw::PreferencesPage {
                     if t2.mudar(|c| c.drivers = Some(iso.clone())) {
                         linha.set_subtitle(&descrever_iso(Some(&iso)));
                         ligar.set_active(true);
+                        ejetar.set_visible(true);
                     }
                 },
             );
         }),
     );
+    let iso = drivers.clone();
+    ejetar.connect_clicked(com!(t, |botao| {
+        let (iso, botao) = (iso.clone(), botao.clone());
+        t.tarefa(
+            "Ejetando a ISO dos drivers…",
+            |_, p| vm::ejetar_drivers(&p),
+            move |t, ()| {
+                if t.mudar(|c| c.drivers = None) {
+                    iso.set_subtitle(&descrever_iso(None));
+                    botao.set_visible(false);
+                    t.avisar("ISO ejetada. O driver instalado no Windows continua valendo");
+                }
+            },
+        );
+    }));
+    drivers.add_suffix(&ejetar);
     g.add(&drivers);
     g.add(&placa);
     pagina.add(&g);

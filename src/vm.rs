@@ -174,6 +174,24 @@ fn iniciar_tpm(p: &Caminhos) -> Result<Child> {
     Ok(filho)
 }
 
+/// Apresenta-se ao QEMU e manda um comando; `None` se ele encerrar antes de responder.
+fn mandar(
+    socket: &mut UnixStream,
+    leitor: &mut BufReader<UnixStream>,
+    fim: Instant,
+    comando: &Value,
+) -> Result<Option<Value>> {
+    ler_ate(leitor, fim, |v| v.get("QMP").is_some())?;
+    let mut resposta = None;
+    for comando in [&json!({ "execute": "qmp_capabilities" }), comando] {
+        writeln!(socket, "{comando}")?;
+        resposta = ler_ate(leitor, fim, |v| {
+            v.get("return").is_some() || v.get("error").is_some()
+        })?;
+    }
+    Ok(resposta)
+}
+
 /// Pede ao Windows que desligue e espera. Nunca força: isso poderia corromper documentos.
 pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
     let Ok(mut socket) = conectar_qmp(p) else {
@@ -181,20 +199,36 @@ pub fn desligar(p: &Caminhos, prazo: Duration) -> Result<()> {
     };
     let fim = Instant::now() + prazo;
     let mut leitor = BufReader::new(socket.try_clone()?);
-    ler_ate(&mut leitor, fim, |v| v.get("QMP").is_some())?;
-    for comando in ["qmp_capabilities", "system_powerdown"] {
-        writeln!(socket, "{}", json!({ "execute": comando }))?;
-        let resposta = ler_ate(&mut leitor, fim, |v| {
-            v.get("return").is_some() || v.get("error").is_some()
-        })?;
-        match resposta {
-            Some(v) if v.get("error").is_some() => bail!("o QEMU recusou {comando}: {v}"),
-            Some(_) => {}
-            None => return Ok(()),
-        }
+    let comando = json!({ "execute": "system_powerdown" });
+    match mandar(&mut socket, &mut leitor, fim, &comando)? {
+        Some(v) if v.get("error").is_some() => bail!("o QEMU recusou o desligamento: {v}"),
+        Some(_) => {}
+        None => return Ok(()),
     }
-    ler_ate(&mut leitor, fim, |_| false)?;
+    ler_ate(&mut leitor, fim, |_| false).context(
+        "o Windows ainda não desligou. A VM continua ligada; confira com: windows estado",
+    )?;
     Ok(())
+}
+
+/// Tira a ISO dos drivers da unidade, mesmo com o Windows ligado.
+pub fn ejetar_drivers(p: &Caminhos) -> Result<()> {
+    let Ok(mut socket) = conectar_qmp(p) else {
+        return Ok(());
+    };
+    let fim = Instant::now() + Duration::from_secs(10);
+    let mut leitor = BufReader::new(socket.try_clone()?);
+    // `force`: o Windows tranca a gaveta enquanto usa o disco.
+    let comando = json!({
+        "execute": "eject",
+        "arguments": { "device": "drivers", "force": true }
+    });
+    match mandar(&mut socket, &mut leitor, fim, &comando)? {
+        // Ligado sem a ISO: não há o que ejetar.
+        Some(v) if v["error"]["class"] == "DeviceNotFound" => Ok(()),
+        Some(v) if v.get("error").is_some() => bail!("o QEMU não ejetou a ISO: {v}"),
+        _ => Ok(()),
+    }
 }
 
 /// Lê mensagens até uma satisfazer `serve`; `None` significa que o QEMU encerrou.
@@ -206,10 +240,7 @@ fn ler_ate(
     let mut linha = String::new();
     loop {
         let resta = fim.saturating_duration_since(Instant::now());
-        ensure!(
-            !resta.is_zero(),
-            "o Windows ainda não desligou. A VM continua ligada; confira com: windows estado"
-        );
+        ensure!(!resta.is_zero(), "o QEMU não respondeu a tempo");
         leitor.get_ref().set_read_timeout(Some(resta))?;
         match leitor.read_line(&mut linha) {
             Ok(0) => return Ok(None),
@@ -287,6 +318,15 @@ mod testes {
             }
             recebidos
         })
+    }
+
+    #[test]
+    fn ejetar_pede_ao_qemu_e_aceita_vm_desligada() {
+        let (_d, p) = pasta();
+        ejetar_drivers(&p).unwrap();
+        let servidor = qmp_falso(&p, false);
+        ejetar_drivers(&p).unwrap();
+        assert_eq!(servidor.join().unwrap(), ["qmp_capabilities", "eject"]);
     }
 
     #[test]
