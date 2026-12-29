@@ -210,6 +210,29 @@ impl Barra {
         }
     }
 
+    fn outra_janela(&self) -> bool {
+        let app = self.janela.application();
+        app.is_some_and(|app| app.windows().iter().filter(|j| j.is_visible()).count() > 1)
+    }
+
+    /// Depois de uma atualização, troca este processo pela versão nova. Oculta, espera voltar à tela, porque
+    /// começar de novo a mostraria.
+    fn renovar(&self) {
+        if !self.janela.is_visible() || self.ocupada.get() || self.outra_janela() {
+            return;
+        }
+        let (Ok(atual), Ok(programa)) = (std::env::current_exe(), crate::config::programa()) else {
+            return;
+        };
+        if atual != programa && programa.is_file() {
+            use std::os::unix::process::CommandExt;
+            self.guardar();
+            // Só volta se falhar.
+            let erro = std::process::Command::new(programa).arg("barra").exec();
+            eprintln!("a barra continua na versão antiga: {erro}");
+        }
+    }
+
     async fn vigiar(&self) {
         let modo = self.aparencia.get().modo;
         let estado = match modo {
@@ -218,11 +241,9 @@ impl Barra {
         };
         // Sem a extensão, o GNOME não responde: a barra deixa as janelas passarem por cima dela.
         self.nivelar(modo == Modo::Topo || estado.is_some());
-        let app = self.janela.application();
         // Com os Ajustes ou uma pergunta na tela, a barra precisa ser vista.
-        let outra =
-            app.is_some_and(|app| app.windows().iter().filter(|j| j.is_visible()).count() > 1);
-        let exibir = outra || estado.is_none_or(|(coberta, mouse)| modo.exibe(coberta, mouse));
+        let exibir =
+            self.outra_janela() || estado.is_none_or(|(coberta, mouse)| modo.exibe(coberta, mouse));
         let pedidos = self.pedidos.get() + 1;
         if exibir != self.recolhida.get() {
             self.pedidos.set(pedidos.min(0));
@@ -786,6 +807,7 @@ fn montar(app: &adw::Application, caminhos: &Caminhos) -> B {
     glib::timeout_add_local(INTERVALO, {
         let b = b.clone();
         move || {
+            b.renovar();
             b.medir();
             glib::ControlFlow::Continue
         }

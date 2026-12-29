@@ -5,6 +5,12 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.15.3 - 2026-12-29
+
+### Corrigido
+
+- Depois de uma atualização, a barra flutuante aberta passa sozinha para a versão nova.
+
 ## 0.15.2 - 2026-12-28
 
 ### Adicionado
