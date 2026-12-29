@@ -5,6 +5,12 @@ publicadas entram em "Não publicado".
 
 ## Não publicado
 
+## 0.15.4 - 2026-12-29
+
+### Adicionado
+
+- A barra de título da janela principal mostra a versão instalada.
+
 ## 0.15.3 - 2026-12-29
 
 ### Corrigido

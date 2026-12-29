@@ -738,6 +738,8 @@ fn montar(app: &adw::Application, caminhos: Caminhos) -> P {
         .menu_model(&menu)
         .build();
     let topo = adw::HeaderBar::new();
+    let titulo = format!("{TITULO} {}", atualizacao::INSTALADA);
+    topo.set_title_widget(Some(&adw::WindowTitle::new(&titulo, "")));
     let executar = gtk::Button::builder()
         .child(&com_icone("system-run-symbolic", "Executar…"))
         .css_classes(["flat"])
